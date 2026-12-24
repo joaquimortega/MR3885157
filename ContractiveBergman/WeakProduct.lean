@@ -25,6 +25,10 @@ weak factorization of `A¹(𝔻^ι)`.
 * Theorem 15: `(9/8)^{d/2} ≤ weakFactConst (Fin d)` (test function `∏ √2 z_i`), hence
   `weakFactConst ℕ = ∞`, the weak factorization of `A¹(𝔻^∞)` fails, and the factorization
   `A¹(𝔻) = A²(𝔻) · A²(𝔻)` is not norm-preserving.
+
+Some lemmas are taken from the formalization of the same results on the torus, the file
+`NehariPolydisc/WeakFactorization.lean` of `joaquimortega/MR2993031` (Apache-2.0): this is said at
+each of them.
 -/
 
 @[expose] public section
@@ -528,7 +532,8 @@ private theorem exists_weakFactorization_lt {f : (ι → ℂ) → ℂ} (hf : wea
   obtain ⟨g, h, hg, hh, hgh, hlt⟩ := h1
   exact ⟨g, h, hg, hh, hgh, hlt⟩
 
-/-- The weak norm is countably subadditive. -/
+/-- The weak norm is countably subadditive. Adapted from `Nehari.weakNorm_le_tsum` of MR2993031
+(`NehariPolydisc/WeakFactorization.lean`). -/
 private theorem weakNorm_le_tsum {F : ℕ → (ι → ℂ) → ℂ} {f : (ι → ℂ) → ℂ}
     (hf : ∀ᵐ z ∂polyMeasure ι 2, HasSum (fun k ↦ F k z) (f z)) :
     weakNorm f ≤ ∑' k, weakNorm (F k) := by
@@ -622,7 +627,7 @@ private noncomputable def weakSeminorm (ι : Type*) : Seminorm ℂ (MvPolynomial
       rw [polyFun_smul, weakNorm_const_smul, ENNReal.toReal_mul, toReal_eNorm])
 
 /-- Hahn–Banach: for every seminorm `N` and every `p` there is a linear functional dominated by
-`N` with value `N p` at `p`. -/
+`N` with value `N p` at `p`. Copied from MR2993031 (`NehariPolydisc/WeakFactorization.lean`). -/
 private theorem exists_linearMap_norm_le_seminorm {V : Type*} [AddCommGroup V] [Module ℂ V]
     (N : Seminorm ℂ V) (p : V) :
     ∃ L : V →ₗ[ℂ] ℂ, (∀ q, ‖L q‖ ≤ N q) ∧ L p = (N p : ℂ) := by
@@ -669,6 +674,8 @@ private theorem exists_forall_norm_apply_le_mul {F S : Type*} [NormedAddCommGrou
   exact ⟨max K 0, le_max_right _ _, fun s x hx ↦
     ContinuousLinearMap.le_of_opNorm_le _ ((hK s).trans (le_max_left _ _)) (⟨x, hx⟩ : Y)⟩
 
+/-- Uniform boundedness for the bounded bilinear forms that satisfy given linear relations. Copied,
+with the lemma before it, from MR2993031 (`NehariPolydisc/WeakFactorization.lean`). -/
 private theorem exists_forall_norm_bilin_le_mul {H S I : Type*} [NormedAddCommGroup H]
     [NormedSpace ℂ H] (x y x' y' : I → H) (u v : S → H)
     (h : ∀ B : H →L[ℂ] H →L[ℂ] ℂ, (∀ i, B (x i) (y i) = B (x' i) (y' i)) →

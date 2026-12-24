@@ -13,7 +13,7 @@ your list use. If one of them should change, write it in the report. Do not add 
 - **Q4, proofs.** Split proofs of more than about 80 lines into named private lemmas that state a mathematical step (use the steps of the blueprint document). Do not split at arbitrary places.
   Replace non-terminal `simp` by `simp only` or a `have`. Remove `classical` and `have`s that are not used.
 - **Q5, names and docstrings.** Mathlib naming conventions; every public declaration has a docstring that states the result; the module docstring says what the file proves and how, with the reference
-  to the paper. Lines of at most 100 characters. Comments of work in progress go away.
+  to the paper. Lines of at most 100 characters. Comments of work in progress go away; the provenance lines of copied code ("copied from", "adapted from") stay.
 - **Q6, blueprint.** At the end of `blueprint/Mxx_*.md` of your modules add a short section "Implementation notes": how the final proof differs from the document (only true differences), names that changed.
 
 Commit after each file that builds. At the end: `scripts/lbuild ContractiveBergman` without warnings; `python3 scripts/check_statements.py quality-base .` and list every difference that it prints;

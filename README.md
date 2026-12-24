@@ -52,6 +52,8 @@ A corrected version of the paper is [`fixed/contractive_bergman_fixed.pdf`](fixe
 
 The folder [`Monotonicity/`](Monotonicity/README.md) is a copy of a part of another formalization, [`joaquimortega/MR4929479`](https://github.com/joaquimortega/MR4929479): the comparison theorem used for Theorem 1, and the isoperimetric inequality of the hyperbolic plane.
 
+Some lemmas on weak products are adapted from [`joaquimortega/MR2993031`](https://github.com/joaquimortega/MR2993031), as said in `ContractiveBergman/WeakProduct.lean`.
+
 ## Building
 
 Lean `v4.37.0-rc2`, Mathlib `a7bad5ae`, [Tau Ceti](https://github.com/TauCetiProject/TauCeti) `b1f62893` (Poisson integrals in balls, divergence theorem, the upper half-plane as a Riemannian manifold, Sard's theorem, Minkowski's integral inequality), and the library `AnalysisToolkit` `v0.3.0` ([`joaquimortega/AnalysisToolkit`](https://github.com/joaquimortega/AnalysisToolkit), which fixes the versions of the other two).

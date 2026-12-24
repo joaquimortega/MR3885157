@@ -71,6 +71,9 @@ related_formalizations:
     note: >-
       The folder Monotonicity/ is a copy of the part of this project (commit de20dd92) about the hyperbolic
       plane: a comparison theorem of Kulikov, Nicola, Ortega-Cerdà and Tilli.
+  - id: "https://github.com/joaquimortega/MR2993031"
+    relationship: "builds-on"
+    note: "Some lemmas on weak products (Lemma 14) are adapted from this project."
   - id: "https://github.com/joaquimortega/AnalysisToolkit"
     relationship: "builds-on"
     note: "Dependency (v0.3.0); it fixes the versions of Mathlib and Tau Ceti."

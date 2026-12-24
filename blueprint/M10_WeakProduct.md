@@ -1,5 +1,5 @@
 # M10: weak products (`WeakProduct`)
-The properties of the weak norm are those of the weak norm on the torus, with functions in `A²` in place of elements of `Lp`.
+The properties of the weak norm are those of the weak norm on the torus, with functions in `A²` in place of elements of `Lp`. The proofs follow, and some lemmas are copied from, the file `NehariPolydisc/WeakFactorization.lean` of the formalization of MR2993031 (repository `joaquimortega/MR2993031`, Apache-2.0).
 * `polyNorm_one_le_weakNorm`: `∫|f| ≤ ∑∫|g_kh_k| ≤ ∑‖g_k‖‖h_k‖`.
 * `hankelNorm_le_functionalNorm`: `‖fg‖_{A¹} ≤ ‖f‖‖g‖ ≤ 1` for polynomials.
 * **Common step (polynomials only).** Let `f ∈ A¹` with `weakNorm f < ∞`, a representation `f = ∑g_kh_k` and `W = ∑‖g_k‖‖h_k‖ < ∞`. For each `N` there are polynomials `G_k, H_k`, `k < N`, near `g_k, h_k` in `A²`, such that `R_N = ∑_{k<N}G_kH_k` satisfies `‖R_N - ∑_{k<N}g_kh_k‖_{A¹} ≤ 1/(N+1)` and `∑_{k<N}‖G_k‖‖H_k‖ ≤ W+1/(N+1)`.
