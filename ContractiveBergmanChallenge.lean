@@ -11,20 +11,28 @@ different files: they only set how Lean names the auxiliary proofs and computes 
 definitions (a hint for the unfolding, which is not part of their meaning), and add nothing.
 -/
 
+namespace Carl
+end Carl
 namespace ComplexConjugate
 end ComplexConjugate
 namespace ContDiff
 end ContDiff
+namespace Diag
+end Diag
 namespace ENNReal
 end ENNReal
 namespace Filter
 end Filter
+namespace Gradient
+end Gradient
 namespace MeasureTheory
 end MeasureTheory
 namespace Metric
 end Metric
 namespace NNReal
 end NNReal
+namespace RealInnerProductSpace
+end RealInnerProductSpace
 namespace Set
 end Set
 namespace Topology
@@ -404,9 +412,15 @@ section
 
 open MeasureTheory Metric Set Filter
 
-open scoped ENNReal NNReal ComplexConjugate Topology
+open scoped ENNReal NNReal ComplexConjugate Topology Gradient RealInnerProductSpace
 
 namespace ContractiveBergman
+
+namespace Carlen
+
+variable {p β ε : ℝ} {f : ℂ → ℂ} {w : ℂ}
+
+end Carlen
 
 /-- **Lemma 4**. -/
 theorem integral_hypGradNorm_sq {p β : ℝ} (hp : 0 < p) (hβ : 1 / 2 < β) {f : ℂ → ℂ}
@@ -515,6 +529,17 @@ theorem map_sphereMeasure (m : ℕ) :
       bergmanMeasure ((m + 2) / 2) := by
   sorry
 
+namespace Weissler
+
+end Weissler
+
+/-- The condition of Theorem 6 is necessary for every `α ≥ 1`. -/
+theorem le_sqrt_of_contractive {α p q r : ℝ} (hα : 1 ≤ α) (hp : 0 < p) (hpq : p ≤ q)
+    (hr : r ∈ Icc (0 : ℝ) 1)
+    (h : ∀ P : Polynomial ℂ, bergmanNorm α q (fun w ↦ P.eval (r * w)) ≤ bergmanNorm α p P.eval) :
+    r ≤ √(p / q) := by
+  sorry
+
 /-- **Theorem 6**: for `α = (n + 1)/2`, `n = 1, 2, …`, the operator `P_r` is a contraction from
 `A^p_α(𝔻)` to `A^q_α(𝔻)` if and only if `r ≤ √(p/q)`. -/
 theorem weissler_iff {n : ℕ} (hn : 1 ≤ n) {p q r : ℝ} (hp : 0 < p) (hpq : p ≤ q)
@@ -522,13 +547,6 @@ theorem weissler_iff {n : ℕ} (hn : 1 ≤ n) {p q r : ℝ} (hp : 0 < p) (hpq : 
     (∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) →
       bergmanNorm ((n + 1) / 2) q (fun w ↦ f (r * w)) ≤ bergmanNorm ((n + 1) / 2) p f) ↔
       r ≤ √(p / q) := by
-  sorry
-
-/-- The condition of Theorem 6 is necessary for every `α ≥ 1`. -/
-theorem le_sqrt_of_contractive {α p q r : ℝ} (hα : 1 ≤ α) (hp : 0 < p) (hpq : p ≤ q)
-    (hr : r ∈ Icc (0 : ℝ) 1)
-    (h : ∀ P : Polynomial ℂ, bergmanNorm α q (fun w ↦ P.eval (r * w)) ≤ bergmanNorm α p P.eval) :
-    r ≤ √(p / q) := by
   sorry
 
 end ContractiveBergman
@@ -671,7 +689,7 @@ run_cmd do
 
 section
 
-@[expose] public section
+@[expose] public noncomputable section
 
 open MeasureTheory Metric Set Filter
 
@@ -680,6 +698,12 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 namespace ContractiveBergman
 
 variable {ι : Type*}
+
+namespace Diag
+
+end Diag
+
+open Diag
 
 /-- **Lemma 18** (`ι` with one element) and its tensorization: `D` is a contraction from `H²` to
 `A²`. -/
@@ -845,7 +869,7 @@ theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.r
 
 /-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
 `𝒯`. -/
-theorem map_cayley_discMeasure {α : ℝ} (hα : 1 < α) :
+theorem map_cayley_discMeasure (α : ℝ) :
     (discMeasure α).map cayley = halfPlaneMeasure α := by
   sorry
 
@@ -908,7 +932,7 @@ run_cmd do
 
 section
 
-@[expose] public section
+@[expose] public noncomputable section
 
 open MeasureTheory Metric Set Filter
 
@@ -918,12 +942,28 @@ namespace ContractiveBergman
 
 variable {ι : Type*}
 
+namespace Carl
+
+open Diag
+
+end Carl
+
+open Carl Diag
+
 /-- The Poisson extension is given by the Poisson kernel. -/
 theorem trigFun_eq_integral (c : (ι →₀ ℤ) →₀ ℂ) (s : Finset ι) (hs : ∀ κ ∈ c.support, κ.support ⊆ s)
     {w : ι → ℂ} (hw : ∀ i ∈ s, ‖w i‖ < 1) :
     trigFun c w = ∫ z, trigFun c z *
       ((∏ i ∈ s, (1 - ‖w i‖ ^ 2) / ‖1 - conj (z i) * w i‖ ^ 2 : ℝ) : ℂ) ∂polyMeasure ι 1 := by
   sorry
+
+namespace Carl
+
+open Diag
+
+end Carl
+
+open Carl Diag
 
 /-- The measure of Theorem 22 is carried by the open polydisc. -/
 theorem ae_norm_lt_one_diagonalMeasure : ∀ᵐ z ∂diagonalMeasure, ∀ j, ‖z j‖ < 1 := by
