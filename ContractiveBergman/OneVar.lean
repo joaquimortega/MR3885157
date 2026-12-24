@@ -25,6 +25,17 @@ variable {α β p : ℝ} {f : ℂ → ℂ}
 instance isProbabilityMeasure_bergmanMeasure (α : ℝ) : IsProbabilityMeasure (bergmanMeasure α) := by
   sorry
 
+/-- `m_α` lives on the closed unit disc. -/
+theorem ae_norm_le_one_bergmanMeasure (α : ℝ) : ∀ᵐ z ∂bergmanMeasure α, ‖z‖ ≤ 1 := by
+  sorry
+
+/-- For `α > 1`, `m_α` is the law of `√(1 - x^{1/(α-1)}) ζ`, where `x` is uniform in `[0, 1]` and
+`ζ` is uniform in the circle. -/
+theorem bergmanMeasure_eq_map (hα : 1 < α) :
+    bergmanMeasure α = ((volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure).map
+      fun y ↦ (√(1 - y.1 ^ (1 / (α - 1))) : ℂ) * y.2 := by
+  sorry
+
 /-- For `α > 1` the norm of `A^p_α(𝔻)` is the norm of `L^p(m_α)`. -/
 theorem bergmanNorm_eq_eLpNorm (hα : 1 < α) (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1)) :
     bergmanNorm α p f = eLpNorm f (ENNReal.ofReal p) (discMeasure α) := by
@@ -35,6 +46,22 @@ norm of `L^p(m_α)`. -/
 theorem bergmanNorm_eq_of_continuousOn (hα : 1 ≤ α) (hp : 0 < p)
     (hf : DifferentiableOn ℂ f (ball 0 1)) (hc : ContinuousOn f (closedBall 0 1)) :
     bergmanNorm α p f = eLpNorm f (ENNReal.ofReal p) (bergmanMeasure α) := by
+  sorry
+
+/-- The norm of a function which is continuous in the closed disc is a continuous function of the
+parameter `α ∈ [1, ∞)`. -/
+theorem continuousOn_bergmanNorm (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
+    (hc : ContinuousOn f (closedBall 0 1)) :
+    ContinuousOn (fun α ↦ bergmanNorm α p f) (Ici 1) := by
+  sorry
+
+/-- The norm decreases with the parameter. -/
+theorem bergmanNorm_antitone (hp : 0 < p) (hα : 1 ≤ α) (hαβ : α ≤ β)
+    (hf : DifferentiableOn ℂ f (ball 0 1)) : bergmanNorm β p f ≤ bergmanNorm α p f := by
+  sorry
+
+/-- The coefficients of the binomial series are positive. -/
+theorem binomCoeff_pos (hα : 0 < α) (j : ℕ) : 0 < binomCoeff α j := by
   sorry
 
 /-- `H^p(𝔻)` is the limit of `A^p_α(𝔻)` when `α → 1⁺`. -/

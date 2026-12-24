@@ -31,6 +31,12 @@ theorem hankelNorm_le_functionalNorm (ρ : (ι →₀ ℕ) → ℂ) :
     hankelNorm 2 ρ ≤ functionalNorm 1 ρ := by
   sorry
 
+/-- The coefficients with finitely supported symbol: the easy half of Lemma 14 for all functions. -/
+theorem enorm_sum_le_hankelNorm_mul_weakNorm [Countable ι] {f : (ι → ℂ) → ℂ} {a : (ι →₀ ℕ) → ℂ}
+    (hf : IsPowerSeries 2 1 f a) (ρ : (ι →₀ ℕ) →₀ ℂ) :
+    ‖∑ κ ∈ ρ.support, a κ * ρ κ / multiCoeff 2 κ‖ₑ ≤ hankelNorm 2 (fun κ ↦ ρ κ) * weakNorm f := by
+  sorry
+
 /-- **Lemma 14**, first part: `‖H_φ‖` is the norm of `φ` in the dual of `A² ⊙ A²`. -/
 theorem hankelNorm_eq_iSup_weakNorm [Countable ι] (ρ : (ι →₀ ℕ) → ℂ) :
     hankelNorm 2 ρ =

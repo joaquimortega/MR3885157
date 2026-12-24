@@ -65,6 +65,25 @@ theorem sum_divisorFun_div_le (hα : 0 ≤ α) {x : ℝ} (hx : 2 ≤ x) :
     ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, divisorFun α n / n ≤ Real.exp 1 * (1 + Real.log x) ^ α := by
   sorry
 
+/-- The sums of `d_{α+1}`. -/
+theorem sum_divisorFun_add_one_le (hα : 0 ≤ α) {x : ℝ} (hx : 2 ≤ x) :
+    ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, divisorFun (α + 1) n ≤ Real.exp 1 * x * (1 + Real.log x) ^ α := by
+  sorry
+
+/-- The sum of `d_α(n) / n` over the blocks `2^j ≤ 1 + log n < 2^{j+1}`. -/
+theorem sum_divisorFun_block_le (hα : 0 ≤ α) (j : ℕ) (s : Finset ℕ)
+    (hs : ∀ n ∈ s, n ≠ 0 ∧ 1 + Real.log n < 2 ^ (j + 1)) :
+    ∑ n ∈ s, divisorFun α n / n ≤ Real.exp 1 * (2 ^ (j + 1)) ^ α := by
+  sorry
+
+/-- An elementary Schur test for sums over the integers. -/
+theorem sum_sum_mul_le_of_schur {κ : Type*} (s : Finset κ) (K : κ → κ → ℝ) (hK : ∀ i j, 0 ≤ K i j)
+    (hsymm : ∀ i j, K i j = K j i) (g : κ → ℝ) (hg : ∀ i, 0 < g i) (C : ℝ)
+    (h : ∀ i ∈ s, ∑ j ∈ s, K i j * g i / g j ≤ C) (x y : κ → ℝ) (hx : ∀ i, 0 ≤ x i)
+    (hy : ∀ i, 0 ≤ y i) :
+    ∑ i ∈ s, ∑ j ∈ s, K i j * x i * y j ≤ C * √(∑ i ∈ s, x i ^ 2) * √(∑ i ∈ s, y i ^ 2) := by
+  sorry
+
 /-- The remark after Theorem 12: `∑ |μ(n)| n^{-s} = ζ(s) / ζ(2s)`. -/
 theorem hasSum_abs_moebius {s : ℂ} (hs : 1 < s.re) :
     HasSum (fun n : ℕ ↦ ((|ArithmeticFunction.moebius n| : ℤ) : ℂ) * (n : ℂ) ^ (-s))

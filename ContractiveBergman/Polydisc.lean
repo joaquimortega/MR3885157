@@ -21,6 +21,23 @@ namespace ContractiveBergman
 
 variable {ι : Type*} {α β p q : ℝ} {F G : (ι → ℂ) → ℂ} {a b : (ι →₀ ℕ) → ℂ}
 
+/-- Dilations of polynomials. -/
+theorem exists_dilate_polyFun (r : ι → ℝ) (P : MvPolynomial ι ℂ) :
+    ∃ Q : MvPolynomial ι ℂ, dilate r (polyFun P) = polyFun Q ∧
+      ∀ κ, Q.coeff κ = P.coeff κ * κ.prod fun i k ↦ (r i : ℂ) ^ k := by
+  sorry
+
+/-- The norm (17) of a polynomial. -/
+theorem polyNorm_two_sq_polyFun (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
+    polyNorm α 2 (polyFun P) ^ 2 =
+      ∑ κ ∈ P.support, ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff α κ) := by
+  sorry
+
+/-- The coefficients of a polynomial are bounded by its norm. -/
+theorem exists_enorm_coeff_le (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) :
+    ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ, ‖P.coeff κ‖ₑ ≤ C * polyNorm α p (polyFun P) := by
+  sorry
+
 /-- The inclusions of Section 2 on the polydisc. -/
 theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
     (h : q / β ≤ p / α) (P : MvPolynomial ι ℂ) :
@@ -44,6 +61,28 @@ theorem exists_isPowerSeries (hα : 1 ≤ α) (hp : 0 < p) (hF : MemBergmanPoly 
 /-- The function determines the coefficients. -/
 theorem IsPowerSeries.unique (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α p F a)
     (h' : IsPowerSeries α p G b) (hFG : F =ᵐ[polyMeasure ι α] G) : a = b := by
+  sorry
+
+/-- The power series of a polynomial. -/
+theorem isPowerSeries_polyFun (α p : ℝ) (P : MvPolynomial ι ℂ) :
+    IsPowerSeries α p (polyFun P) fun κ ↦ P.coeff κ := by
+  sorry
+
+/-- The norm is the limit of the norms of the polynomials. -/
+theorem tendsto_polyNorm (hp : 0 < p) {P : ℕ → MvPolynomial ι ℂ}
+    (h : Tendsto (fun k ↦ polyNorm α p (F - polyFun (P k))) atTop (𝓝 0)) :
+    Tendsto (fun k ↦ polyNorm α p (polyFun (P k))) atTop (𝓝 (polyNorm α p F)) := by
+  sorry
+
+/-- Bounded linear maps on the polynomials extend to the spaces `A^p_α`. -/
+theorem IsPowerSeries.exists_map {κ' : Type*} (hq : 0 < q)
+    (T : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial κ' ℂ) (C : ℝ≥0)
+    (hT : ∀ P, polyNorm β q (polyFun (T P)) ≤ C * polyNorm α p (polyFun P))
+    {b : (κ' →₀ ℕ) → ℂ} (hb : ∀ P : ℕ → MvPolynomial ι ℂ,
+      (∀ κ, Tendsto (fun k ↦ (P k).coeff κ) atTop (𝓝 (a κ))) →
+        ∀ l, Tendsto (fun k ↦ (T (P k)).coeff l) atTop (𝓝 (b l)))
+    (hp : 0 < p) (hF : IsPowerSeries α p F a) :
+    ∃ G, IsPowerSeries β q G b ∧ polyNorm β q G ≤ C * polyNorm α p F := by
   sorry
 
 /-- The coefficients determine the function. -/
