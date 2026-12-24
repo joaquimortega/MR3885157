@@ -1,0 +1,36 @@
+name = "ContractiveBergman"
+version = "0.1.0"
+defaultTargets = ["ContractiveBergman"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Common library of analysis tools; Mathlib and Tau Ceti come through it.
+[[require]]
+name = "AnalysisToolkit"
+git = "https://github.com/joaquimortega/AnalysisToolkit"
+rev = "v0.3.0"
+
+[[lean_lib]]
+name = "ContractiveBergman"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Copied without changes from the formalization of MR4929479 (see Monotonicity/README.md).
+[[lean_lib]]
+name = "Monotonicity"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Self-contained statements file and its solution, checked by the comparator (see comparator/).
+[[lean_lib]]
+name = "ContractiveBergmanChallenge"
+
+[[lean_lib]]
+name = "ContractiveBergmanSolution"
