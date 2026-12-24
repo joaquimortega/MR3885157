@@ -7,6 +7,7 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Defs
+public import Monotonicity.Applications.SU11
 
 /-!
 # Bergman spaces of the disc: basic facts
@@ -19,7 +20,7 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
 
-variable {α β p : ℝ} {f : ℂ → ℂ}
+variable {α β p r : ℝ} {f : ℂ → ℂ}
 
 /-- `m_α` is a probability measure. -/
 instance isProbabilityMeasure_bergmanMeasure (α : ℝ) : IsProbabilityMeasure (bergmanMeasure α) := by
@@ -53,6 +54,19 @@ parameter `α ∈ [1, ∞)`. -/
 theorem continuousOn_bergmanNorm (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
     (hc : ContinuousOn f (closedBall 0 1)) :
     ContinuousOn (fun α ↦ bergmanNorm α p f) (Ici 1) := by
+  sorry
+
+/-- The dilations are contractions. -/
+theorem bergmanNorm_dilate_le (hα : 1 ≤ α) (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
+    (hr : r ∈ Icc (0 : ℝ) 1) : bergmanNorm α p (fun w ↦ f (r * w)) ≤ bergmanNorm α p f := by
+  sorry
+
+/-- The norm in terms of the invariant measure. -/
+theorem bergmanNorm_rpow_eq_lintegral (hα : 1 < α) (hp : 0 < p)
+    (hf : DifferentiableOn ℂ f (ball 0 1)) :
+    bergmanNorm α p f ^ p =
+      ∫⁻ z, ENNReal.ofReal ((α - 1) * Monotonicity.discDensity α p f z)
+        ∂Monotonicity.discMeasure := by
   sorry
 
 /-- The norm decreases with the parameter. -/

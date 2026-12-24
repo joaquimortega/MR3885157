@@ -30,6 +30,13 @@ theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (
           polyNorm 2 p F := by
   sorry
 
+/-- The constant in the pointwise estimate (21) is the best possible at every point. -/
+theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.re) {c : ℝ}
+    (hc : c < (∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) :
+    ∃ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F ∧ polyNorm 2 p F ≤ 1 ∧
+      ENNReal.ofReal c < ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ := by
+  sorry
+
 /-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
 `𝒯`. -/
 theorem map_cayley_discMeasure {α : ℝ} (hα : 1 < α) :

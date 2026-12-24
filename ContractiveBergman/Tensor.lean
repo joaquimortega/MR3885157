@@ -6,8 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
-public import ContractiveBergman.Sphere
-public import ContractiveBergman.Inclusion
+public import ContractiveBergman.Defs
 
 /-!
 # Tensorization
@@ -27,7 +26,7 @@ variable {ι : Type*}
 variables with the product of the constants. -/
 theorem eLpNorm_dilate_le {p q : ℝ} (hp : 0 < p) (hpq : p ≤ q) (μ ν : ι → Measure ℂ)
     [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)]
-    (hμ : ∀ i, ∀ᵐ z ∂μ i, ‖z‖ ≤ 1) (hν : ∀ i, ∀ᵐ z ∂ν i, ‖z‖ ≤ 1) (r : ι → ℝ) (K : ι → ℝ≥0∞)
+    (r : ι → ℝ) (K : ι → ℝ≥0∞)
     (s : Finset ι) (hK : ∀ i ∉ s, K i = 1)
     (h : ∀ (i : ι) (P : Polynomial ℂ),
       eLpNorm (fun z ↦ P.eval ((r i : ℂ) * z)) (ENNReal.ofReal q) (μ i) ≤

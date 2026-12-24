@@ -56,6 +56,7 @@
     "ContractiveBergman.IsBohrLift.enorm_tsum_le",
     "ContractiveBergman.map_cayley_discMeasure",
     "ContractiveBergman.theorem10_coeff",
+    "ContractiveBergman.exists_isBohrLift_lt_enorm_tsum",
     "ContractiveBergman.lintegral_halfPlane_le",
     "ContractiveBergman.theorem10_halfPlane",
     "ContractiveBergman.theorem11_bounded",
@@ -76,6 +77,7 @@
     "ContractiveBergman.le_weakFactConst",
     "ContractiveBergman.weakFactConst_nat",
     "ContractiveBergman.exists_weakNorm_eq_top",
+    "ContractiveBergman.factorization_not_norm_preserving",
     "ContractiveBergman.hilbertSchmidtSq_two",
     "ContractiveBergman.hilbertSchmidtSq_one",
     "ContractiveBergman.functionalNorm_sq_le_hilbertSchmidtSq",
@@ -94,10 +96,12 @@
     "ContractiveBergman.lemma21",
     "ContractiveBergman.polyNorm_diagonal_even_le",
     "ContractiveBergman.isHardyCarleson_diagonalMeasure",
+    "ContractiveBergman.ae_norm_lt_one_diagonalMeasure",
     "ContractiveBergman.not_isHardyCarleson_diagonalMeasure",
     "ContractiveBergman.lemma23",
     "ContractiveBergman.not_isLebesgueCarleson_diagonalMeasure",
     "ContractiveBergman.isHardyCarleson_segmentMeasure",
+    "ContractiveBergman.ae_norm_lt_one_segmentMeasure",
     "ContractiveBergman.not_isLebesgueCarleson_segmentMeasure"
   ],
   "permitted_axioms": [

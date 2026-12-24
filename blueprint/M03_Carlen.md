@@ -2,7 +2,7 @@
 `u = |f|^p(1-|w|²)^β`, `β > 1/2`. If `f = 0` all is `0`. Let `F_ε = |f|²+ε` (`ε > 0`), `u_ε = F_ε^{p/2}(1-|w|²)^β`: smooth and positive in the open disc.
 1. For `v > 0` of class `C²`: `Δ(v²) = 4|∇v|² + 2v²Δ log v` (from `Δ(v²) = 2|∇v|²+2vΔv` and `v²Δ log v = vΔv-|∇v|²`).
 2. `Δ log u_ε = (p/2)·4ε|f'|²/F_ε² - 4β/(1-|w|²)²` (toolkit: `ddbar_comp_of_analyticAt`, `ddbar_comp_norm_sq`; `Δ = 4∂∂̄`).
-3. `∫_{|w|<R} Δ(u_ε²) dA → 0` as `R → 1`: by `TauCeti…DivergenceTheorem.Ball.setIntegral_ball_trace_fderiv` with `V = ∇(u_ε²)` it is `R∮∂_r(u_ε²)`, and `|∇(u_ε²)| ≤ C(1-R)^{2β-1}` as `F_ε`, `∇F_ε` are bounded on the closed disc (`f` is analytic in a neighbourhood) and `2β > 1`.
+3. `∫_{|w|<R} Δ(u_ε²) dA → 0` as `R → 1`: by `TauCeti…DivergenceTheorem.Ball.setIntegral_ball_trace_fderiv` with `V = ∇(u_ε²)` (the trace of `D(∇v)` is `Δv`, for `v` of class `C²`; M04 needs it too: public lemma `trace_fderiv_gradient`) it is `R∮∂_r(u_ε²)`, and `|∇(u_ε²)| ≤ C(1-R)^{2β-1}` as `F_ε`, `∇F_ε` are bounded on the closed disc (`f` is analytic in a neighbourhood) and `2β > 1`.
 4. So `4∫_{|w|<R}|∇u_ε|² + 4pε∫_{|w|<R}u_ε²|f'|²/F_ε² = 8β∫_{|w|<R}u_ε²(1-|w|²)^{-2} + o(1)`. All integrands are nonnegative, `u_ε²(1-|w|²)^{-2} ≤ C(1-|w|²)^{2β-2}` is integrable: monotone convergence `R → 1` gives
    `∫|∇u_ε|² + pε∫u_ε²|f'|²/F_ε² = 2β∫u_ε²(1-|w|²)^{-2}`.  (E)
 5. `ε → 0`. Right side: dominated convergence. By (E) `∫|∇u_ε|²` is bounded, `∇u_ε → ∇u` off the zeros of `f` (a null set); by Fatou `∇u ∈ L²(𝔻)`. Since `∇u = (1-|w|²)^β∇|f|^p + |f|^p∇(1-|w|²)^β` and the second term is in `L²`, `h = |f|^{p-1}|f'|(1-|w|²)^β ∈ L²`

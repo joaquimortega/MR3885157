@@ -6,4 +6,4 @@
    `‖F‖_{L^q(μ₀×μ')} = ‖‖P(r₀x, r'·)‖_{L^q(μ'(dy))}‖_{L^q(μ₀(dx))} ≤ K'‖‖P(r₀x,y)‖_{L^p(ν'(dy))}‖_{L^q(μ₀(dx))}` (induction) `≤ K'‖‖P(r₀x,y)‖_{L^q(μ₀(dx))}‖_{L^p(ν'(dy))}` (Minkowski, `q ≥ p`)
    `≤ K'K₀‖‖P(x,y)‖_{L^p(ν₀(dx))}‖_{L^p(ν'(dy))} = K'K₀‖P‖_{L^p(ν₀×ν')}`.
    Minkowski: `TauCeti…MinkowskiIntegral.lintegral_Lp_lintegral_le` with exponent `q/p ≥ 1` for `g = |P(r₀x,y)|^p`: `(∫(∫g dy)^{q/p}dx)^{p/q} ≤ ∫(∫g^{q/p}dx)^{p/q}dy`; then the power `1/p`.
-Work with `∫⁻ ‖·‖ₑ^p` (`eLpNorm_eq_lintegral_rpow_enorm`); all functions are continuous, so measurable. The hypotheses `hμ`, `hν` are not needed for this argument: if they are indeed unused, report it (they will be removed from the statement).
+Work with `∫⁻ ‖·‖ₑ^p` (`eLpNorm_eq_lintegral_rpow_enorm`); all functions are continuous, so measurable. (If a norm on the right is infinite there is nothing to prove; no bound for the supports of the measures is needed.)

@@ -3,13 +3,13 @@
 
 ## Lemma 7
 Both measures are probabilities, so it is enough: for measurable `h : ℂ → [0,∞]`, `∫h∘π dσ = C∫h dm_{N/2}` with `C ∈ (0,∞)` independent of `h` (take `h = 1`).
-Let `χ = 1_{(0,1)}`. Polar coordinates in `ℝ^N` (`Measure.lintegral…toSphere`, homogeneous function): `∫_{ℝ^N} h(π(x)/|x|)χ(|x|²)dx = c∫h∘π dσ`, `0 < c < ∞`.
+Let `χ = 1_{(0,1)}`. Polar coordinates in `ℝ^N` (`Measure.measurePreserving_homeomorphUnitSphereProd`): `∫_{ℝ^N} h(π(x)/|x|)χ(|x|²)dx = c∫h∘π dσ`, `0 < c < ∞`.
 * `m = 0`: `ℝ² = ℂ` and polar coordinates in `ℂ` give `∫h(w/|w|)χ(|w|²)dw = c'∫h dm₁`.
 * `m ≥ 1`: `ℝ^N = ℂ × ℝ^m`, `x = (w,y)` (measure preserving `MeasurableEquiv` that splits the coordinates). For `y ≠ 0`, `s = |y|`, the map `w = su/√(1-|u|²)` of `𝔻` onto `ℂ` satisfies `w/√(|w|²+s²) = u`, `|w|²+s² = s²/(1-|u|²)` and has Jacobian `s²/(1-|u|²)²`
   (polar coordinates in `ℂ`, `t = |w|²`, `τ = |u|² = t/(t+s²)`, `dt = s²dτ/(1-τ)²`). So the integral is `∫_𝔻 h(u)(1-|u|²)^{-2}∫_{ℝ^m}|y|²χ(|y|²/(1-|u|²))dy du`, and by the dilation `y = √(1-|u|²)v` the inner one is `(1-|u|²)^{1+m/2}∫|v|²χ(|v|²)dv`. The exponent is `m/2-1 = N/2-2`. ∎
 
 ## Entropy inequality
-Let `G : S → ℝ` be continuous and positive, `u` its Poisson extension (`exists_harmonicOnNhd_ball_continuousOn_closedBall_eq`, `ballPoissonIntegral`), `u > 0` (minimum principle or positivity of the kernel). `M[v](ρ) = ∫_S v(ρξ)dσ(ξ)`, `φ = M[u log u]`, `E(G) = ∫G log G dσ - (∫G)log(∫G)`.
+Let `G : S → ℝ` be continuous and positive, `u` its Poisson extension (`exists_harmonicOnNhd_ball_continuousOn_closedBall_eq`, `ballPoissonIntegral`), `u > 0` (`G ≥ δ > 0` gives `u ≥ δ` by `ballPoissonIntegral_mono` and `integral_ballPoissonKernel`). `TauCeti.ballPoissonKernel` is for the unnormalized `volume.toSphere`, with the constant `1/(N|B|)`; as `σ = toSphere/(N|B|)` (`toSphere_apply_univ`), `ballPoissonIntegral G x = ∫(1-|x|²)/|x-η|^N G(η)dσ(η)`. `M[v](ρ) = ∫_S v(ρξ)dσ(ξ)`, `φ = M[u log u]`, `E(G) = ∫G log G dσ - (∫G)log(∫G)`.
 **Claim**: `φ(ρ) - φ(0) ≤ ρ²(φ(1)-φ(0)) = ρ²E(G)`, `0 ≤ ρ ≤ 1`; `φ(0) = (∫G)log ∫G` since `u(0) = ∫G`.
 1. For `v ∈ C²(B)`: `M[v]` is `C¹` on `[0,1)` and `ρ^{N-1}M[v]'(ρ) = c∫_{B_ρ}Δv = ∫₀^ρ s^{N-1}M[Δv](s)ds` (`setIntegral_ball_trace_fderiv` with `V = ∇v`; derivative under the integral; polar coordinates).
 2. `Δ(u log u) = |∇u|²/u =: w` (`u` harmonic). `Δw = (2/u)∑_{ij}(∂_{ij}u - ∂_iu∂_ju/u)² ≥ 0`. (Expand: `Δ|∇u|² = 2|D²u|²`, `Δ(1/u) = 2|∇u|²/u³`, `2∇|∇u|²·∇(1/u) = -4D²u(∇u,∇u)/u²`.) By 1 for `v = w`, `M[w]` is nondecreasing. (`u` is analytic: `Analytic.lean`.)
@@ -17,7 +17,7 @@ Let `G : S → ℝ` be continuous and positive, `u` its Poisson extension (`exis
 
 ## Subharmonic functions
 **Claim**: for `q ≥ p > 0`, `r ∈ [0,1]`, `r² ≤ p/q`, and `h` continuous on the closed ball of `ℝ^N`, `C²` with `Δh ≥ 0` in the open ball: `(1/q)log∫e^{qh(rξ)}dσ ≤ (1/p)log∫e^{ph(ξ)}dσ`.
-`r = 1` forces `p = q`: trivial. `r < 1`: `h(x) ≤ ∫P(x,η)h(η)dσ(η)` in the ball (maximum principle for `h` minus its harmonic extension; Tau Ceti `Harmonic/Subharmonic`). Put `Z = ∫e^{qh(rξ)}dσ`, `G(ξ) = e^{qh(rξ)}/Z`, `∫G = 1`. Then
+`r = 1` forces `p = q`: trivial. `r < 1`: `h(x) ≤ ∫P(x,η)h(η)dσ(η)` in the ball (maximum principle for `h` minus its harmonic extension; `ContDiffOn.subharmonicOn_of_laplacian_nonneg`, `SubharmonicOn.le_of_le_sphere` in `TauCeti/Analysis/InnerProductSpace/Harmonic/Subharmonic.lean`). Put `Z = ∫e^{qh(rξ)}dσ`, `G(ξ) = e^{qh(rξ)}/Z`, `∫G = 1`. Then
 `∫h(rξ)G - (1/q)∫G log G = (1/q)log Z` (as `log G = qh(r·)-log Z`). The kernel is symmetric: `P(rξ,η) = P(rη,ξ)` since `|rξ-η| = |rη-ξ|` on the sphere; so `∫h(rξ)G(ξ) ≤ ∫h(η)g(η)dσ(η)`, `g(η) = u_G(rη)`, `∫g = 1`, `g > 0`.
 Gibbs (Jensen for `log`): `∫(ph)g - ∫g log g ≤ log∫e^{ph}`. The entropy claim: `∫g log g ≤ r²∫G log G`. Together
 `(1/q)log Z ≤ (1/p)log∫e^{ph} + (r²/p-1/q)∫G log G`, and `∫G log G ≥ 0` (Jensen), `r²/p ≤ 1/q`. ∎

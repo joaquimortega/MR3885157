@@ -6,7 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
-public import ContractiveBergman.OneVar
+public import ContractiveBergman.MultiCoeff
 
 /-!
 # General divisor functions
@@ -61,12 +61,12 @@ theorem divisorFun_four_le (n : ℕ) : divisorFun 4 n ≤ divisorFun 2 n ^ 3 := 
   sorry
 
 /-- An elementary bound that replaces the asymptotic formula (26). -/
-theorem sum_divisorFun_div_le (hα : 0 ≤ α) {x : ℝ} (hx : 2 ≤ x) :
+theorem sum_divisorFun_div_le (hα : 0 ≤ α) {x : ℝ} (hx : 1 ≤ x) :
     ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, divisorFun α n / n ≤ Real.exp 1 * (1 + Real.log x) ^ α := by
   sorry
 
 /-- The sums of `d_{α+1}`. -/
-theorem sum_divisorFun_add_one_le (hα : 0 ≤ α) {x : ℝ} (hx : 2 ≤ x) :
+theorem sum_divisorFun_add_one_le (hα : 0 ≤ α) {x : ℝ} (hx : 1 ≤ x) :
     ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, divisorFun (α + 1) n ≤ Real.exp 1 * x * (1 + Real.log x) ^ α := by
   sorry
 
@@ -77,10 +77,9 @@ theorem sum_divisorFun_block_le (hα : 0 ≤ α) (j : ℕ) (s : Finset ℕ)
   sorry
 
 /-- An elementary Schur test for sums over the integers. -/
-theorem sum_sum_mul_le_of_schur {κ : Type*} (s : Finset κ) (K : κ → κ → ℝ) (hK : ∀ i j, 0 ≤ K i j)
-    (hsymm : ∀ i j, K i j = K j i) (g : κ → ℝ) (hg : ∀ i, 0 < g i) (C : ℝ)
-    (h : ∀ i ∈ s, ∑ j ∈ s, K i j * g i / g j ≤ C) (x y : κ → ℝ) (hx : ∀ i, 0 ≤ x i)
-    (hy : ∀ i, 0 ≤ y i) :
+theorem sum_sum_mul_le_of_schur {κ : Type*} (s : Finset κ) (K : κ → κ → ℝ)
+    (hK : ∀ i ∈ s, ∀ j ∈ s, 0 ≤ K i j) (hsymm : ∀ i ∈ s, ∀ j ∈ s, K i j = K j i) (g : κ → ℝ)
+    (hg : ∀ i ∈ s, 0 < g i) (C : ℝ) (h : ∀ i ∈ s, ∑ j ∈ s, K i j * g i / g j ≤ C) (x y : κ → ℝ) :
     ∑ i ∈ s, ∑ j ∈ s, K i j * x i * y j ≤ C * √(∑ i ∈ s, x i ^ 2) * √(∑ i ∈ s, y i ^ 2) := by
   sorry
 

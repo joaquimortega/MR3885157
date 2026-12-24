@@ -29,7 +29,8 @@ theorem symbolPairing_mul (ρ : ℕ → ℂ) (f g : MvPolynomial Nat.Primes ℂ)
   sorry
 
 /-- **Theorem 13**: `φ` is the symbol of the form (24); more generally, `⟨f, φ⟩` is the integral of
-`ℬ⁻¹f` for every polynomial with `f(0) = 0`, as stated before Theorem 16. -/
+`ℬ⁻¹f` for every polynomial with `f(0) = 0`, as stated before Theorem 16.
+Here (24) is stated for the polynomials, which are dense in `𝒜²`. -/
 theorem symbolPairing_hilbertSymbol {f : MvPolynomial Nat.Primes ℂ} (hf : f.coeff 0 = 0) :
     IntegrableOn (fun σ : ℝ ↦ polyFun f (bohrPoint σ) * (σ - 1 / 2 : ℝ)) (Ioi (1 / 2)) ∧
       symbolPairing 2 hilbertSymbol f =

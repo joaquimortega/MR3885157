@@ -9,6 +9,7 @@ public import ContractiveBergman.DivisorFun
 public import ContractiveBergman.HilbertForm
 public import ContractiveBergman.HilbertSchmidt
 public import ContractiveBergman.Inclusion
+public import ContractiveBergman.MultiCoeff
 public import ContractiveBergman.OneVar
 public import ContractiveBergman.Polydisc
 public import ContractiveBergman.Sphere

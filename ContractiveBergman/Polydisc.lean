@@ -6,6 +6,9 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
+public import ContractiveBergman.Inclusion
+public import ContractiveBergman.MultiCoeff
+public import ContractiveBergman.Sphere
 public import ContractiveBergman.Tensor
 
 /-!
@@ -36,6 +39,16 @@ theorem polyNorm_two_sq_polyFun (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
 /-- The coefficients of a polynomial are bounded by its norm. -/
 theorem exists_enorm_coeff_le (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) :
     ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ, ‖P.coeff κ‖ₑ ≤ C * polyNorm α p (polyFun P) := by
+  sorry
+
+/-- The norm of a polynomial is finite. -/
+theorem polyNorm_polyFun_lt_top (α p : ℝ) (P : MvPolynomial ι ℂ) :
+    polyNorm α p (polyFun P) < ∞ := by
+  sorry
+
+/-- Dilations with factors in `[0, 1]` are contractions of `A^p_α(𝔻^ι)`. -/
+theorem polyNorm_dilate_le (hα : 1 ≤ α) (hp : 0 < p) {r : ι → ℝ} (hr : ∀ i, r i ∈ Icc (0 : ℝ) 1)
+    (P : MvPolynomial ι ℂ) : polyNorm α p (dilate r (polyFun P)) ≤ polyNorm α p (polyFun P) := by
   sorry
 
 /-- The inclusions of Section 2 on the polydisc. -/

@@ -24,9 +24,22 @@ variable {ι : Type*}
 
 /-- The Poisson extension is given by the Poisson kernel. -/
 theorem trigFun_eq_integral (c : (ι →₀ ℤ) →₀ ℂ) (s : Finset ι) (hs : ∀ κ ∈ c.support, κ.support ⊆ s)
-    {w : ι → ℂ} (hw : ∀ i, ‖w i‖ < 1) :
+    {w : ι → ℂ} (hw : ∀ i ∈ s, ‖w i‖ < 1) :
     trigFun c w = ∫ z, trigFun c z *
       ((∏ i ∈ s, (1 - ‖w i‖ ^ 2) / ‖1 - conj (z i) * w i‖ ^ 2 : ℝ) : ℂ) ∂polyMeasure ι 1 := by
+  sorry
+
+/-- The monomials are orthonormal on the torus. -/
+theorem polyNorm_trigFun_sq (c : (ι →₀ ℤ) →₀ ℂ) :
+    polyNorm 1 2 (trigFun c) ^ 2 = ∑ κ ∈ c.support, ‖c κ‖ₑ ^ 2 := by
+  sorry
+
+/-- The measure of Theorem 22 is carried by the open polydisc. -/
+theorem ae_norm_lt_one_diagonalMeasure : ∀ᵐ z ∂diagonalMeasure, ∀ j, ‖z j‖ < 1 := by
+  sorry
+
+/-- The measure of Theorem 24 is carried by the open polydisc. -/
+theorem ae_norm_lt_one_segmentMeasure : ∀ᵐ z ∂segmentMeasure, ∀ p, ‖z p‖ < 1 := by
   sorry
 
 /-- **Lemma 21**: `D` is not a contraction from `H^p(𝔻²)` to `A^p(𝔻)` for `0 < p < 2`. -/

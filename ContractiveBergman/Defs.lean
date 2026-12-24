@@ -175,7 +175,8 @@ def functionalNorm (p : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ :=
   ⨆ (P : MvPolynomial ι ℂ) (_ : polyNorm 2 p (polyFun P) ≤ 1), ‖symbolPairing 2 ρ P‖ₑ
 
 /-- The square `∑ |H_φ(e_κ e_λ)|²` of the Hilbert–Schmidt norm, for the orthonormal basis
-`e_κ = √(c_α(κ)) z^κ` of `A²_α(𝔻^ι)`. -/
+`e_κ = √(c_α(κ)) z^κ` of `A²_α(𝔻^ι)`. The equality with `schattenPow 2`, recalled in the
+paper, is not proved here. -/
 def hilbertSchmidtSq (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ :=
   ∑' (κ : ι →₀ ℕ) (l : ι →₀ ℕ),
     ‖symbolPairing α ρ (MvPolynomial.monomial κ (√(multiCoeff α κ) : ℂ) *
@@ -187,12 +188,13 @@ def singularNumber (n : ℕ) (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0
   ⨅ (K : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial ι ℂ →ₗ[ℂ] ℂ) (_ : LinearMap.rank K ≤ n),
     formNorm α fun f g ↦ symbolPairing α ρ (f * g) - K f g
 
-/-- The power `‖H_φ‖_{S_p}^p = ∑ s_n(H_φ)^p` of the Schatten norm. -/
+/-- The power `‖H_φ‖_{S_p}^p = ∑ s_n(H_φ)^p` of the Schatten norm, `0 < p < ∞`. -/
 def schattenPow (p α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ := ∑' n, singularNumber n α ρ ^ p
 
 /-- The norm of the weak product `A²(𝔻^ι) ⊙ A²(𝔻^ι)`: the infimum of `∑ ‖g_k‖ ‖h_k‖` over the
 representations `f = ∑ g_k h_k` with `g_k`, `h_k` in `A²(𝔻^ι)`; it is `∞` if there is none with
-finite sum. -/
+finite sum. The paper takes finite sums and then the closure; with countable sums the closure is
+included in the definition. -/
 def weakNorm (f : (ι → ℂ) → ℂ) : ℝ≥0∞ :=
   ⨅ (g : ℕ → (ι → ℂ) → ℂ) (h : ℕ → (ι → ℂ) → ℂ)
     (_ : ∀ k, MemBergmanPoly 2 2 (g k)) (_ : ∀ k, MemBergmanPoly 2 2 (h k))
@@ -227,7 +229,9 @@ section Carleson
 
 variable {ι : Type*}
 
-/-- `μ` is an `H^p`-Carleson measure on the polydisc. -/
+/-- `μ` is an `H^p`-Carleson measure on the polydisc. In the paper `μ` is a finite measure on
+`𝔻^ι`; this is true for the two measures below (`ae_norm_lt_one_diagonalMeasure`,
+`ae_norm_lt_one_segmentMeasure`). -/
 def IsHardyCarleson (p : ℝ) (μ : Measure (ι → ℂ)) : Prop :=
   ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ,
     ∫⁻ z, ‖polyFun P z‖ₑ ^ p ∂μ ≤ C * ∫⁻ z, ‖polyFun P z‖ₑ ^ p ∂polyMeasure ι 1

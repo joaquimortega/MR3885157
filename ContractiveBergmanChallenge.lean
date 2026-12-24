@@ -177,7 +177,8 @@ def functionalNorm (p : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ :=
   ⨆ (P : MvPolynomial ι ℂ) (_ : polyNorm 2 p (polyFun P) ≤ 1), ‖symbolPairing 2 ρ P‖ₑ
 
 /-- The square `∑ |H_φ(e_κ e_λ)|²` of the Hilbert–Schmidt norm, for the orthonormal basis
-`e_κ = √(c_α(κ)) z^κ` of `A²_α(𝔻^ι)`. -/
+`e_κ = √(c_α(κ)) z^κ` of `A²_α(𝔻^ι)`. The equality with `schattenPow 2`, recalled in the
+paper, is not proved here. -/
 def hilbertSchmidtSq (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ :=
   ∑' (κ : ι →₀ ℕ) (l : ι →₀ ℕ),
     ‖symbolPairing α ρ (MvPolynomial.monomial κ (√(multiCoeff α κ) : ℂ) *
@@ -189,12 +190,13 @@ def singularNumber (n : ℕ) (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0
   ⨅ (K : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial ι ℂ →ₗ[ℂ] ℂ) (_ : LinearMap.rank K ≤ n),
     formNorm α fun f g ↦ symbolPairing α ρ (f * g) - K f g
 
-/-- The power `‖H_φ‖_{S_p}^p = ∑ s_n(H_φ)^p` of the Schatten norm. -/
+/-- The power `‖H_φ‖_{S_p}^p = ∑ s_n(H_φ)^p` of the Schatten norm, `0 < p < ∞`. -/
 def schattenPow (p α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : ℝ≥0∞ := ∑' n, singularNumber n α ρ ^ p
 
 /-- The norm of the weak product `A²(𝔻^ι) ⊙ A²(𝔻^ι)`: the infimum of `∑ ‖g_k‖ ‖h_k‖` over the
 representations `f = ∑ g_k h_k` with `g_k`, `h_k` in `A²(𝔻^ι)`; it is `∞` if there is none with
-finite sum. -/
+finite sum. The paper takes finite sums and then the closure; with countable sums the closure is
+included in the definition. -/
 def weakNorm (f : (ι → ℂ) → ℂ) : ℝ≥0∞ :=
   ⨅ (g : ℕ → (ι → ℂ) → ℂ) (h : ℕ → (ι → ℂ) → ℂ)
     (_ : ∀ k, MemBergmanPoly 2 2 (g k)) (_ : ∀ k, MemBergmanPoly 2 2 (h k))
@@ -227,7 +229,9 @@ section Carleson
 
 variable {ι : Type*}
 
-/-- `μ` is an `H^p`-Carleson measure on the polydisc. -/
+/-- `μ` is an `H^p`-Carleson measure on the polydisc. In the paper `μ` is a finite measure on
+`𝔻^ι`; this is true for the two measures below (`ae_norm_lt_one_diagonalMeasure`,
+`ae_norm_lt_one_segmentMeasure`). -/
 def IsHardyCarleson (p : ℝ) (μ : Measure (ι → ℂ)) : Prop :=
   ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ,
     ∫⁻ z, ‖polyFun P z‖ₑ ^ p ∂μ ≤ C * ∫⁻ z, ‖polyFun P z‖ₑ ^ p ∂polyMeasure ι 1
@@ -275,7 +279,7 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
 
-variable {α β p : ℝ} {f : ℂ → ℂ}
+variable {α β p r : ℝ} {f : ℂ → ℂ}
 
 /-- For `α > 1` the norm of `A^p_α(𝔻)` is the norm of `L^p(m_α)`. -/
 theorem bergmanNorm_eq_eLpNorm (hα : 1 < α) (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1)) :
@@ -376,50 +380,6 @@ end
 end
 
 run_cmd do
-  let source := `ContractiveBergman.Sphere
-  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
-  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
-
-section
-
-@[expose] public section
-
-open MeasureTheory Metric Set Filter
-
-open scoped ENNReal NNReal ComplexConjugate Topology
-
-namespace ContractiveBergman
-
-/-- **Lemma 7**: the image of the surface measure of `𝕊^n`, `n = m + 1 ≥ 1`, under the map
-`x ↦ x₁ + i x₂` is `m_{(n+1)/2}`. -/
-theorem map_sphereMeasure (m : ℕ) :
-    (sphereMeasure (m + 1)).map (fun x ↦ ((x.val 0 : ℝ) + (x.val 1 : ℝ) * Complex.I : ℂ)) =
-      bergmanMeasure ((m + 2) / 2) := by
-  sorry
-
-/-- **Theorem 6**: for `α = (n + 1)/2`, `n = 1, 2, …`, the operator `P_r` is a contraction from
-`A^p_α(𝔻)` to `A^q_α(𝔻)` if and only if `r ≤ √(p/q)`. -/
-theorem weissler_iff {n : ℕ} (hn : 1 ≤ n) {p q r : ℝ} (hp : 0 < p) (hpq : p ≤ q)
-    (hr : r ∈ Icc (0 : ℝ) 1) :
-    (∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) →
-      bergmanNorm ((n + 1) / 2) q (fun w ↦ f (r * w)) ≤ bergmanNorm ((n + 1) / 2) p f) ↔
-      r ≤ √(p / q) := by
-  sorry
-
-/-- The condition of Theorem 6 is necessary for every `α ≥ 1`. -/
-theorem le_sqrt_of_contractive {α p q r : ℝ} (hα : 1 ≤ α) (hp : 0 < p) (hpq : p ≤ q)
-    (hr : r ∈ Icc (0 : ℝ) 1)
-    (h : ∀ P : Polynomial ℂ, bergmanNorm α q (fun w ↦ P.eval (r * w)) ≤ bergmanNorm α p P.eval) :
-    r ≤ √(p / q) := by
-  sorry
-
-end ContractiveBergman
-
-end
-
-end
-
-run_cmd do
   let source := `ContractiveBergman.Inclusion
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
@@ -480,6 +440,50 @@ theorem corollary3 (n : ℕ) {a : ℕ → ℂ}
     bergmanNorm (n + 2) 2 f = (∑' j, ‖a j‖ₑ ^ 2 / ENNReal.ofReal (binomCoeff (n + 2) j)) ^
         (1 / 2 : ℝ) ∧
       bergmanNorm (n + 2) 2 f ≤ bergmanNorm 2 (2 / (1 + n / 2)) f := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.Sphere
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+/-- **Lemma 7**: the image of the surface measure of `𝕊^n`, `n = m + 1 ≥ 1`, under the map
+`x ↦ x₁ + i x₂` is `m_{(n+1)/2}`. -/
+theorem map_sphereMeasure (m : ℕ) :
+    (sphereMeasure (m + 1)).map (fun x ↦ ((x.val 0 : ℝ) + (x.val 1 : ℝ) * Complex.I : ℂ)) =
+      bergmanMeasure ((m + 2) / 2) := by
+  sorry
+
+/-- **Theorem 6**: for `α = (n + 1)/2`, `n = 1, 2, …`, the operator `P_r` is a contraction from
+`A^p_α(𝔻)` to `A^q_α(𝔻)` if and only if `r ≤ √(p/q)`. -/
+theorem weissler_iff {n : ℕ} (hn : 1 ≤ n) {p q r : ℝ} (hp : 0 < p) (hpq : p ≤ q)
+    (hr : r ∈ Icc (0 : ℝ) 1) :
+    (∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) →
+      bergmanNorm ((n + 1) / 2) q (fun w ↦ f (r * w)) ≤ bergmanNorm ((n + 1) / 2) p f) ↔
+      r ≤ √(p / q) := by
+  sorry
+
+/-- The condition of Theorem 6 is necessary for every `α ≥ 1`. -/
+theorem le_sqrt_of_contractive {α p q r : ℝ} (hα : 1 ≤ α) (hp : 0 < p) (hpq : p ≤ q)
+    (hr : r ∈ Icc (0 : ℝ) 1)
+    (h : ∀ P : Polynomial ℂ, bergmanNorm α q (fun w ↦ P.eval (r * w)) ≤ bergmanNorm α p P.eval) :
+    r ≤ √(p / q) := by
   sorry
 
 end ContractiveBergman
@@ -746,7 +750,7 @@ theorem divisorFun_four_le (n : ℕ) : divisorFun 4 n ≤ divisorFun 2 n ^ 3 := 
   sorry
 
 /-- An elementary bound that replaces the asymptotic formula (26). -/
-theorem sum_divisorFun_div_le (hα : 0 ≤ α) {x : ℝ} (hx : 2 ≤ x) :
+theorem sum_divisorFun_div_le (hα : 0 ≤ α) {x : ℝ} (hx : 1 ≤ x) :
     ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, divisorFun α n / n ≤ Real.exp 1 * (1 + Real.log x) ^ α := by
   sorry
 
@@ -785,6 +789,13 @@ theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (
       ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ≤
         ENNReal.ofReal ((∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) *
           polyNorm 2 p F := by
+  sorry
+
+/-- The constant in the pointwise estimate (21) is the best possible at every point. -/
+theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.re) {c : ℝ}
+    (hc : c < (∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) :
+    ∃ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F ∧ polyNorm 2 p F ≤ 1 ∧
+      ENNReal.ofReal c < ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ := by
   sorry
 
 /-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
@@ -864,9 +875,17 @@ variable {ι : Type*}
 
 /-- The Poisson extension is given by the Poisson kernel. -/
 theorem trigFun_eq_integral (c : (ι →₀ ℤ) →₀ ℂ) (s : Finset ι) (hs : ∀ κ ∈ c.support, κ.support ⊆ s)
-    {w : ι → ℂ} (hw : ∀ i, ‖w i‖ < 1) :
+    {w : ι → ℂ} (hw : ∀ i ∈ s, ‖w i‖ < 1) :
     trigFun c w = ∫ z, trigFun c z *
       ((∏ i ∈ s, (1 - ‖w i‖ ^ 2) / ‖1 - conj (z i) * w i‖ ^ 2 : ℝ) : ℂ) ∂polyMeasure ι 1 := by
+  sorry
+
+/-- The measure of Theorem 22 is carried by the open polydisc. -/
+theorem ae_norm_lt_one_diagonalMeasure : ∀ᵐ z ∂diagonalMeasure, ∀ j, ‖z j‖ < 1 := by
+  sorry
+
+/-- The measure of Theorem 24 is carried by the open polydisc. -/
+theorem ae_norm_lt_one_segmentMeasure : ∀ᵐ z ∂segmentMeasure, ∀ p, ‖z p‖ < 1 := by
   sorry
 
 /-- **Lemma 21**: `D` is not a contraction from `H^p(𝔻²)` to `A^p(𝔻)` for `0 < p < 2`. -/
@@ -939,7 +958,8 @@ theorem symbolPairing_mul (ρ : ℕ → ℂ) (f g : MvPolynomial Nat.Primes ℂ)
   sorry
 
 /-- **Theorem 13**: `φ` is the symbol of the form (24); more generally, `⟨f, φ⟩` is the integral of
-`ℬ⁻¹f` for every polynomial with `f(0) = 0`, as stated before Theorem 16. -/
+`ℬ⁻¹f` for every polynomial with `f(0) = 0`, as stated before Theorem 16.
+Here (24) is stated for the polynomials, which are dense in `𝒜²`. -/
 theorem symbolPairing_hilbertSymbol {f : MvPolynomial Nat.Primes ℂ} (hf : f.coeff 0 = 0) :
     IntegrableOn (fun σ : ℝ ↦ polyFun f (bohrPoint σ) * (σ - 1 / 2 : ℝ)) (Ioi (1 / 2)) ∧
       symbolPairing 2 hilbertSymbol f =
@@ -1073,7 +1093,7 @@ namespace ContractiveBergman
 variable {ι : Type*}
 
 /-- `‖f‖_{A¹} ≤ ‖f‖_{A² ⊙ A²}`. -/
-theorem polyNorm_one_le_weakNorm [Countable ι] (f : (ι → ℂ) → ℂ) :
+theorem polyNorm_one_le_weakNorm (f : (ι → ℂ) → ℂ) :
     polyNorm 2 1 f ≤ weakNorm f := by
   sorry
 
@@ -1083,19 +1103,19 @@ theorem hankelNorm_le_functionalNorm (ρ : (ι →₀ ℕ) → ℂ) :
   sorry
 
 /-- The coefficients with finitely supported symbol: the easy half of Lemma 14 for all functions. -/
-theorem enorm_sum_le_hankelNorm_mul_weakNorm [Countable ι] {f : (ι → ℂ) → ℂ} {a : (ι →₀ ℕ) → ℂ}
+theorem enorm_sum_le_hankelNorm_mul_weakNorm {f : (ι → ℂ) → ℂ} {a : (ι →₀ ℕ) → ℂ}
     (hf : IsPowerSeries 2 1 f a) (ρ : (ι →₀ ℕ) →₀ ℂ) :
     ‖∑ κ ∈ ρ.support, a κ * ρ κ / multiCoeff 2 κ‖ₑ ≤ hankelNorm 2 (fun κ ↦ ρ κ) * weakNorm f := by
   sorry
 
 /-- **Lemma 14**, first part: `‖H_φ‖` is the norm of `φ` in the dual of `A² ⊙ A²`. -/
-theorem hankelNorm_eq_iSup_weakNorm [Countable ι] (ρ : (ι →₀ ℕ) → ℂ) :
+theorem hankelNorm_eq_iSup_weakNorm (ρ : (ι →₀ ℕ) → ℂ) :
     hankelNorm 2 ρ =
       ⨆ (P : MvPolynomial ι ℂ) (_ : weakNorm (polyFun P) ≤ 1), ‖symbolPairing 2 ρ P‖ₑ := by
   sorry
 
 /-- **Lemma 14**, second part. -/
-theorem forall_functionalNorm_lt_top_iff [Countable ι] :
+theorem forall_functionalNorm_lt_top_iff :
     (∀ ρ : (ι →₀ ℕ) → ℂ, hankelNorm 2 ρ < ∞ → functionalNorm 1 ρ < ∞) ↔ weakFactConst ι < ∞ := by
   sorry
 
@@ -1106,6 +1126,13 @@ theorem le_weakFactConst (d : ℕ) :
 
 /-- **Theorem 15**: `C_∞ = ∞`. -/
 theorem weakFactConst_nat : weakFactConst ℕ = ∞ := by
+  sorry
+
+/-- **Theorem 15**: the factorization `A¹(𝔻) = A²(𝔻) · A²(𝔻)` is not norm-preserving. -/
+theorem factorization_not_norm_preserving :
+    ∃ f : (Unit → ℂ) → ℂ, MemBergmanPoly 2 1 f ∧ ∀ g h : (Unit → ℂ) → ℂ, MemBergmanPoly 2 2 g →
+      MemBergmanPoly 2 2 h → f =ᵐ[polyMeasure Unit 2] g * h →
+        polyNorm 2 1 f < polyNorm 2 2 g * polyNorm 2 2 h := by
   sorry
 
 /-- **Theorem 15**: the weak factorization `A¹(𝔻^∞) = A²(𝔻^∞) ⊙ A²(𝔻^∞)` does not hold. -/

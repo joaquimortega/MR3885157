@@ -1,8 +1,7 @@
 # M01: one variable (`OneVar`)
 Write `M(s) = M_p(f,s) = ∫ |f(sζ)|^p dm₁(ζ)` for `0 ≤ s < 1` (and `s = 1` if `f` is continuous in the closed disc).
 
-**(a) Monotone means.** For `f` analytic in `𝔻`, `p > 0`, `M` is nondecreasing on `[0,1)`. This is in `../MR3240999/ReverseCarleson/Hardy/Norm.lean` (or `../MR2312468/MarcinkiewiczZygmund/Hardy.lean`):
-look for a lemma with `circleAverage` and `rpow`, copy it with a provenance line. If it is not there: for `s < t < 1` let `u` be the harmonic function in `ball 0 t`, continuous in the closed ball, with the values
+**(a) Monotone means.** For `f` analytic in `𝔻`, `p > 0`, `M` is nondecreasing on `[0,1)`. This is `lemma6_monotoneOn` in `../MR2312468/MarcinkiewiczZygmund/Hardy.lean` (for `circlePow`, on `Ico 0 R`): copy it with a provenance line. If it is not there: for `s < t < 1` let `u` be the harmonic function in `ball 0 t`, continuous in the closed ball, with the values
 `|f|^p` on the circle; `|f|^p ≤ u` because `|f|^p` is subharmonic (Tau Ceti `norm_rpow_le_circleAverage` gives the submean property); average on the circle of radius `s`. `M` is continuous on `[0,1)`, and on `[0,1]` if `f ∈ C(closedBall)`.
 
 **(b) `isProbabilityMeasure_bergmanMeasure`.** `α ≤ 1`: image of a probability measure by a continuous map. `α > 1`: `discMeasure α` is `(α-1)(1-|w|²)^α` times `Monotonicity.discMeasure`; the total mass is computed in the private lemma of
@@ -35,3 +34,5 @@ The supremum over `r < 1` of `∑ |a_j|² r^{2j}/c_α(j)` in `ℝ≥0∞` is `�
 `|f(rw)| ≤ (1-|w|²)^{-1/p} ‖f(r·)‖_{1,p} ≤ (1-|w|²)^{-1/p}‖f‖_{1,p}`; let `r → 1`.
 Sharpness: `f(z) = (1-|w|²)^{α/p}(1 - w̄z)^{-2α/p}`: `|f(w)| = (1-|w|²)^{-α/p}` and `‖f‖ = 1` (`α > 1`: `Monotonicity.isDiscNormalized_discState`; `α = 1`: `|f|^p` is the Poisson kernel on the circle, or let `α → 1⁺` with (e)
 replacing the exponent `2α/p` by a fixed function: simpler to use the Poisson kernel, Tau Ceti `circleAverage_inv_norm_sub_sq_of_mem_ball`).
+
+**Interface lemmas.** `bergmanNorm_dilate_le`: `0 < r`: from the definition (`sup` over fewer dilations); `r = 0`: `enorm_apply_le_bergmanNorm` at `w = 0`. `bergmanNorm_rpow_eq_lintegral`: (d) and the density, `(α-1)/π(1-|w|²)^{α-2} = (α-1)(1-|w|²)^α/(π(1-|w|²)²)`. `Monotonicity.discMeasure` is `moebiusMeasure` (`rfl`), not `ContractiveBergman.discMeasure`: never `open Monotonicity`.
