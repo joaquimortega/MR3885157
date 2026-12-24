@@ -14,3 +14,11 @@
 * **`not_isLebesgueCarleson_segmentMeasure`**. `0 < ε < 1`. For a finite set `T` of `κ : Nat.Primes →₀ ℤ` let `q_+(κ) = ∏p^{|κ_p|}`, `f_T = ∑_{κ∈T}q_+(κ)^{-1/2-ε}z^κ`. `‖f_T‖² = ∑_Tq_+^{-1-2ε}`; `trigFun f_T (bohrPoint(1/2+σ)) = ∑_Tq_+^{-1-ε-σ}` (real points: `conj` does nothing). There are `2^{ω(n)}` elements `κ` with
   `q_+(κ) = n`. So with `W(s) = ∑2^{ω(n)}n^{-s}`, `s > 1`, monotone convergence over `T` would give `∫₀¹W(1+ε+σ)²dσ ≤ C W(1+2ε)`. Bounds: `2^{ω(n)} ≤ d(n)`: `W(s) ≤ ζ(s)² ≤ (1+1/(s-1))²`; `d(n) = ∑_{k²m=n}2^{ω(m)}` (prime powers: `j+1 = ∑_{2i≤j}` of `2` or `1`), so `ζ(s)² = ζ(2s)W(s)` and `W(s) ≥ ζ(s)²/ζ(2) ≥ ½(s-1)^{-2}` (`ζ(2) ≤ 2`, `ζ(s) ≥ 1/(s-1)`).
   Hence `¼∫₀¹(ε+σ)^{-4}dσ = (ε^{-3}-(1+ε)^{-3})/12 ≤ C(1+1/(2ε))²` for all `ε ∈ (0,1)`: false as `ε → 0`. ∎ (Truncated sums instead of the partial Poisson kernels of the paper, which are not polynomials.)
+
+## Implementation notes
+* Files: `Carleson/Beta.lean` (the inequality of Lemma 21 on the circle), `Carleson/Segment.lean` (the two estimates of Theorem 24), `Carleson.lean`.
+* Lemma 21: `B(x,½) > 1 + 1/x` is proved as `∫(t^{x-1}-1)((1-t)^{-1/2}-1) > 0`, expanded into four Beta integrals; `∫cos^{2x} = B(x+½,½)/2` by the substitution `t = cos²u`.
+* SIMPLIFICATION (Theorem 22, `p < 2`): the polynomials `P_N = ∏_{i<N}(z_{2i}+z_{2i+1})/2` are used directly in the variables indexed by `ℕ`; no tensor power in `ℕ × Fin 2` is needed.
+* The `N`-fold product of Lemma 23 is built by induction (product of trigonometric polynomials in disjoint variables), not by an explicit coefficient formula.
+* SIMPLIFICATION (Theorem 24, not `L²`; suggested by the referee, rv3 C): no `2^{ω(n)}` and no divisor function. `(α,β) ↦ (α ⊓ β, α - β)` gives `ζ(s)² = ζ(2s)∑_κ q_+(κ)^{-s}` directly; `ζ(2s) ∈ [1,2]`. The lower bound is integrated over `[0,ε]` only: `ε^{-3}/64 ≤ C ε^{-2}`.
+* The three statements added after the review (`polyNorm_trigFun_sq`, `ae_norm_lt_one_diagonalMeasure`, `ae_norm_lt_one_segmentMeasure`) are true as stated and are proved.

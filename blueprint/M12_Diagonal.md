@@ -10,3 +10,10 @@ For `κ : ι →₀ ℕ` the fibre `{l : ι×Fin 2 →₀ ℕ : l.mapDomain Prod
   (≥) `K` on `MvPolynomial (ι×2)`; `K'(f,g) = K(E f,E g)`; `⟨fg,φ⟩ = ⟨D(Ef)D(Eg),φ⟩ = ⟨Ef·Eg,ℰφ⟩`; `‖E f‖ = ‖f‖`. This is the proof of the paper for `ι` with one element; it works for all `ι`, no tensorization is needed.
   `singularNumber n 1 ρ` uses the norm `polyNorm 1 2`.
 * `hankelNorm_extendCoeff`: `n = 0`. `schattenPow_extendCoeff`: termwise.
+
+## Implementation notes
+* Proofs follow the text. Helpers are in the namespace `ContractiveBergman.Diag` of `Diagonal.lean`; some (`measurable_polyFun`, `memLp_polyFun`, `ae_norm_le_one`) are general facts on `𝐦_α` used again in `Carleson`.
+* The fibre over `κ` is the image of the antidiagonal of `κ`; its cardinality `c_2(κ)` is `sum_antidiagonal_multiCoeff` with `α = β = 1`.
+* Orthogonality `∫P conj(z^κ)d𝐦_α = P_κ/c_α(κ)` is obtained by polarization from `polyNorm_two_sq_polyFun`.
+* In `integral_extensionKernel` the index set of the series is not countable for general `ι`; the sum is restricted to the (countable) support of `l ↦ ξ^l` before exchanging sum and integral.
+* The sections of `Diagonal.lean` are `noncomputable`.
