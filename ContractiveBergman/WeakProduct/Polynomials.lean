@@ -34,12 +34,6 @@ theorem aesm_polyFun (P : MvPolynomial ι ℂ) :
     AEStronglyMeasurable (polyFun P) (polyMeasure ι 2) :=
   (measurable_polyFun P).aestronglyMeasurable
 
-/-- Polynomials belong to `L²(𝐦_α)`. -/
-theorem memLp_polyFun (α : ℝ) (P : MvPolynomial ι ℂ) : MemLp (polyFun P) 2 (polyMeasure ι α) := by
-  have h := polyNorm_polyFun_lt_top α 2 P
-  rw [polyNorm, ENNReal.ofReal_ofNat] at h
-  exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 h
-
 /-- `polyFun` is additive. -/
 theorem polyFun_add (P Q : MvPolynomial ι ℂ) :
     polyFun (P + Q) = polyFun P + polyFun Q := by
@@ -263,10 +257,6 @@ theorem eq_zero_of_polyNorm_two_eq_zero {P : MvPolynomial ι ℂ}
   · exact absurd h1 ENNReal.ofReal_ne_top
 
 /-! ### The circle and the disc -/
-
-/-- `𝐦₁` is the circle measure. -/
-theorem bergmanMeasure_one : bergmanMeasure 1 = circleMeasure :=
-  ite_eq_left le_rfl
 
 /-- The circle measure is a probability measure. -/
 instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure :=

@@ -10,6 +10,15 @@ public import ContractiveBergman.HilbertForm.Basic
 
 /-!
 # The Hilbert type form is bounded, and its symbol defines functionals on `A^p`
+
+The boundedness part of Theorem 13, and Theorem 16, of Bayart, Brevig, Haimi, Ortega-Cerdà and
+Perfekt, *Contractive inequalities for Bergman spaces and multiplicative Hankel forms*.
+
+* Boundedness is proved with a Schur test for the matrix `√(d(m) d(n)) k(mn)`, with the weight
+  `√(n / d(n)) (1 + log n)`; the Schur sum is estimated on the blocks `2^j ≤ 1 + log n < 2^{j+1}`,
+  with the elementary bound of the partial sums of `d(n)/n`.
+* For Theorem 16, the Cauchy-Schwarz inequality and the inclusion `A^p ⊂ A^2_β`, `β = 4/p < 4`,
+  reduce the statement to the convergence of `∑ d_β(n) k(n)²`, again proved on the blocks.
 -/
 
 @[expose] public section
@@ -18,10 +27,6 @@ open MeasureTheory Metric Set Filter
 open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
-
-private theorem divisorFun_pos' {α : ℝ} (hα : 0 < α) (n : ℕ) : 0 < divisorFun α n := by
-  rw [divisorFun]
-  exact Finset.prod_pos fun _ _ ↦ binomCoeff_pos hα _
 
 /-! ### Boundedness -/
 
@@ -60,7 +65,7 @@ private theorem sum_schur_le {m : ℕ} (hm : m ≠ 0) (t : Finset ℕ) (ht : ∀
   have hX1 : 1 ≤ X := le_add_of_nonneg_right (Real.log_natCast_nonneg m)
   have hX0 : 0 < X := by linarith
   have hnn : ∀ n : ℕ, 0 ≤ divisorFun 2 n / n := fun n ↦
-    div_nonneg (divisorFun_pos' two_pos n).le n.cast_nonneg
+    div_nonneg (divisorFun_pos two_pos n).le n.cast_nonneg
   obtain ⟨J, hJ⟩ := exists_sum_le_sum_blocks t
     (fun n ↦ divisorFun 2 n / n * (X / (1 + Real.log n) * (Real.log ((m : ℝ) * n) ^ 2)⁻¹))
     (fun j ↦ 64 * Real.exp 1 * min (2 ^ j / X) (X / 2 ^ j)) fun j u hu hb ↦ by
@@ -129,7 +134,7 @@ private theorem sum_sum_hilbertKernel_le (s : Finset (Nat.Primes →₀ ℕ))
     ∑ κ ∈ s, ∑ l ∈ s, x κ * y l * hilbertKernel (primeProd κ * primeProd l) ≤
       256 * Real.exp 1 := by
   set d : (Nat.Primes →₀ ℕ) → ℝ := fun κ ↦ divisorFun 2 (primeProd κ)
-  have hd0 : ∀ κ, 0 < d κ := fun κ ↦ divisorFun_pos' two_pos _
+  have hd0 : ∀ κ, 0 < d κ := fun κ ↦ divisorFun_pos two_pos _
   have hdm : ∀ κ, multiCoeff 2 κ = d κ := fun κ ↦ (divisorFun_primeProd 2 κ).symm
   have hn0 : ∀ κ, (0 : ℝ) < primeProd κ := fun κ ↦ by
     exact_mod_cast Nat.pos_of_ne_zero (primeProd_ne_zero κ)
@@ -192,9 +197,8 @@ private theorem sum_sum_hilbertKernel_le (s : Finset (Nat.Primes →₀ ℕ))
       exact primeProd_ne_zero l
     rwa [Finset.sum_image hinj] at h
 
-/-- The Hilbert type form is bounded. -/
-theorem hankelNorm_hilbertSymbol_lt_top_aux : hankelNorm 2 hilbertSymbol < ∞ := by
-  classical
+/-- **Theorem 13**: the form is bounded, also on `𝒜² × 𝒜²`. -/
+theorem hankelNorm_hilbertSymbol_lt_top : hankelNorm 2 hilbertSymbol < ∞ := by
   refine lt_of_le_of_lt ?_ (ENNReal.ofReal_lt_top (r := 256 * Real.exp 1))
   refine iSup₂_le fun f g ↦ iSup₂_le fun hf hg ↦ ?_
   rw [← ofReal_norm]
@@ -229,7 +233,7 @@ private theorem exists_sum_hilbertKernel_sq_le {β : ℝ} (hβ0 : 0 < β) (hβ :
     positivity
   refine ⟨A * (1 - r)⁻¹, mul_nonneg hA0.le (inv_nonneg.2 (by linarith)), fun t ht ↦ ?_⟩
   have hnn : ∀ n : ℕ, 0 ≤ divisorFun β n / n := fun n ↦
-    div_nonneg (divisorFun_pos' hβ0 n).le n.cast_nonneg
+    div_nonneg (divisorFun_pos hβ0 n).le n.cast_nonneg
   obtain ⟨J, hJ⟩ := exists_sum_le_sum_blocks t
     (fun n ↦ divisorFun β n * hilbertKernel n ^ 2) (fun j ↦ A * r ^ j) fun j u hu hb ↦ by
     have h1 : ∀ n ∈ u, divisorFun β n * hilbertKernel n ^ 2 ≤
@@ -274,8 +278,8 @@ private theorem exists_sum_hilbertKernel_sq_le {β : ℝ} (hβ0 : 0 < β) (hβ :
     fun _ _ ↦ pow_nonneg hr0.le _
   rwa [tsum_geometric_of_lt_one hr0.le hr1] at this
 
-/-- The symbol of the Hilbert type form defines a bounded functional on `A^p`, `p > 1`. -/
-theorem theorem16_aux {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ := by
+/-- **Theorem 16**: `φ` defines a bounded functional on `A^p(𝔻^∞)` for every `p > 1`. -/
+theorem theorem16 {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ := by
   set p' : ℝ := min p (3 / 2)
   have hp1 : 1 < p' := lt_min hp (by norm_num)
   have hp0 : 0 < p' := by linarith
@@ -304,8 +308,7 @@ theorem theorem16_aux {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < 
     rw [hβ]
     exact le_of_eq (by field_simp; ring)
   have h1 := sum_norm_coeff_sq_div_le (one_le_two.trans hβ2) P hQ P.support
-  have hc : ∀ κ : Nat.Primes →₀ ℕ, 0 < multiCoeff β κ := fun κ ↦
-    Finset.prod_pos fun _ _ ↦ binomCoeff_pos hβ0 _
+  have hc : ∀ κ : Nat.Primes →₀ ℕ, 0 < multiCoeff β κ := multiCoeff_pos hβ0
   have h2 : ∑ κ ∈ P.support, multiCoeff β κ * hilbertKernel (primeProd κ) ^ 2 ≤ C := by
     have h := hC (P.support.image primeProd) fun n hn ↦ by
       obtain ⟨l, -, rfl⟩ := Finset.mem_image.1 hn

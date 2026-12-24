@@ -23,4 +23,4 @@
 * (19) and (20): partial sums are bounded with
   `EulerProduct.summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum`. (20), and with it
   `sum_divisorFun_add_one_le`, goes through `d_α` as a multiplicative `ArithmeticFunction`.
-* `sum_sum_mul_le_of_schur`: proof of referee rv2 (`scratch/rv2_schur.lean`).
+* `divisorFun_pos` (`d_α(n) > 0` for `α > 0`) is public and used by the modules M08 and M09.

@@ -19,6 +19,10 @@ Reindexing: `n ↦ n+1` is a bijection of `ℕ` with the positive integers, `κ 
 
 ## Implementation notes
 * Files: `Dirichlet/Basic` (reindexing by `κ ↦ primeProd κ`, the Euler product), `Dirichlet/Cayley`, `Dirichlet/Olsen`, `Dirichlet/Sharp`.
-* SIMPLIFICATION (sharpness of (21)): the extremal function is not computed. For each prime in a finite set, `exists_enorm_apply_eq_bergmanNorm` (M01) gives an extremal function, a Taylor polynomial of a dilation of it is nearly extremal, and the polynomial used is the product of these.
+* Sharpness of (21): the extremal function is not computed. For each prime in a finite set, `exists_enorm_apply_eq_bergmanNorm` (M01) gives an extremal function, a Taylor polynomial of a dilation of it is nearly extremal, and the polynomial used is the product of these.
 * Schur test in Olsen's embedding: the block `n > m` is indexed by `Nat.log 2 ((n-1)/m)`. The `x`-integral is bounded for `log mn ≤ 1` by `∫₀^∞(1+x²)⁻¹ = π/2`.
-* `map_cayley_discMeasure`: the identity holds for every real `α`; the hypothesis `1 < α` of the statement is unused (the linter reports it; the statement is frozen).
+* `map_cayley_discMeasure` holds for every real `α` and is stated without a hypothesis on `α`.
+* `map_cayley_discMeasure`, `lintegral_halfPlane_le` and `exists_isBohrLift_lt_enorm_tsum` are proved
+  in `Dirichlet/Cayley`, `Dirichlet/Olsen` and `Dirichlet/Sharp`.
+* Olsen's embedding for finite sums is in three steps: the integral for `μ_4` is estimated on each
+  vertical line, then each line, then the integral in `x`.

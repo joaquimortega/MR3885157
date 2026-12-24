@@ -34,7 +34,15 @@ Files: `Polydisc/Basic.lean` (polynomials, orthogonality, steps 1-5, sums of `c_
 * **4.** Orthogonality uses `infinitePi_map_restrict` and the one-variable moments; `∫ w^j w̄^k dm_α = 0` by rotation invariance of the circle measure, `= 1/c_α(j)` from `bergmanNorm_two_sq`.
 * **6, 8.** One inequality for all `0 < p`: `‖f+g‖^{min p 1} ≤ ‖f‖^{min p 1} + ‖g‖^{min p 1}` (`eLpNorm_rpow_min_add_le`); no quasi-triangle constants.
 * **9.** Completeness for all `0 < p` (`exists_tendsto_eLpNorm_of_cauchy`): Chebyshev and Borel-Cantelli give an a.e. convergent subsequence, then Fatou.
-* **10.** SIMPLIFICATION: no induction with Fubini. `eLpNorm_dilate_le` with `μ_i` the Dirac mass at `z_i` (at `0` outside `P.vars`), `ν_i = m_α`, `q = p`, `K_i = (1-|z_i|²)^{-α/p}`; `infinitePi` of Dirac masses is the Dirac mass.
-* **11.** SIMPLIFICATION: the convergence `P_k(z) → ∑ a_κ z^κ` is the bound of the series applied to `F - P_k`, whose coefficients are `a - P_k`; no second Fatou.
-  Fatou over the indices is replaced by finite sets of indices (finding P3).
+* **10.** No induction with Fubini. `eLpNorm_dilate_le` with `μ_i` the Dirac mass at `z_i` (at `0` outside `P.vars`), `ν_i = m_α`, `q = p`, `K_i = (1-|z_i|²)^{-α/p}`; `infinitePi` of Dirac masses is the Dirac mass.
+* **11.** The convergence `P_k(z) → ∑ a_κ z^κ` is the bound of the series applied to `F - P_k`, whose coefficients are `a - P_k`; no second Fatou.
+  Fatou over the indices is replaced by finite sets of indices.
 * **13.** The upper bound uses Minkowski's inequality on the support of `P_k` (`ENNReal.Lp_add_le`). In the construction the sets `s_k` need not be increasing.
+* **8.** The bound of the norms of `R_k` is obtained from the fact that `R_k` is a Cauchy sequence,
+  not from its limit `F - G`; and `‖F - G‖ = 0` follows from `‖R_k‖ → ‖F - G‖`. The three steps are
+  private lemmas: bounded, then the dilation argument, then the theorem.
+* **3.** The points of the polydisc are written with radial and angular variables for every `α > 1`;
+  the pointwise limit of the radius factor is computed factor by factor of each monomial.
+* The inclusions, the contractivity of dilations and the norm (17) on polynomials have their public
+  names (`polyNorm_le_polyNorm`, `polyNorm_dilate_le`, `polyNorm_two_sq_polyFun`) in
+  `Polydisc/Basic`.

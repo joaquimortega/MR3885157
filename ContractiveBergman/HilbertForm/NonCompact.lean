@@ -11,7 +11,14 @@ public import ContractiveBergman.HilbertForm.Basic
 /-!
 # The Hilbert type form is not compact
 
-It has a sparse sequence of blocks on which it is bounded below.
+The second part of Theorem 13 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive
+inequalities for Bergman spaces and multiplicative Hankel forms*. The paper tests the form on
+reproducing kernels. Here we use the polynomials `f_k = 8^{-k} ∑_{n ∈ B_k} (d(n)/√n) z^{κ(n)}`
+supported on the blocks `B_k = {8^k ≤ 1 + log n < 8^{k+1}}`. Their norms are bounded, the diagonal
+entries `H(f_k f_k)` are bounded below, and the other entries decay like `8^{-|k-l|}`. So on a
+sparse subsequence the matrix `H(f_k f_l)` dominates a multiple of the identity, and no form of
+finite rank is close to `H`, since a combination of `rank K + 1` of these polynomials is in the
+kernel of `K`.
 -/
 
 @[expose] public section
@@ -49,10 +56,6 @@ private theorem two_le_of_mem_block {k n : ℕ} (hk : 1 ≤ k) (h : n ∈ block 
 /-- `S_k = ∑_{n ∈ B_k} d(n) / n`. -/
 private noncomputable def blockSum (k : ℕ) : ℝ := ∑ n ∈ block k, divisorFun 2 n / n
 
-private theorem divisorFun_two_pos (n : ℕ) : 0 < divisorFun 2 n := by
-  rw [divisorFun]
-  exact Finset.prod_pos fun _ _ ↦ binomCoeff_pos (by norm_num) _
-
 private theorem blockSum_le (k : ℕ) : blockSum k ≤ 64 * Real.exp 1 * 64 ^ k := by
   set x := Real.exp (8 ^ (k + 1) - 1) with hx
   have h8 : (1 : ℝ) ≤ 8 ^ (k + 1) := one_le_pow₀ (by norm_num)
@@ -64,7 +67,7 @@ private theorem blockSum_le (k : ℕ) : blockSum k ≤ 64 * Real.exp 1 * 64 ^ k 
     rw [hx, ← Real.log_le_iff_le_exp hnpos]
     linarith
   refine (Finset.sum_le_sum_of_subset_of_nonneg hsub fun n _ _ ↦
-    div_nonneg (divisorFun_two_pos n).le n.cast_nonneg).trans
+    div_nonneg (divisorFun_pos two_pos n).le n.cast_nonneg).trans
     ((sum_divisorFun_div_le (by norm_num) hx1).trans_eq ?_)
   rw [hx, Real.log_exp, add_sub_cancel, Real.rpow_two, ← pow_mul, mul_comm (k + 1), pow_mul,
     show (8 : ℝ) ^ 2 = 64 by norm_num, pow_succ]
@@ -138,7 +141,7 @@ private theorem le_blockSum {k : ℕ} (hk : 1 ≤ k) : 9 * 64 ^ k ≤ blockSum k
       rw [hy, ← Real.log_le_iff_le_exp hnpos]
       linarith
   have hnn : ∀ n : ℕ, 0 ≤ divisorFun 2 n / n := fun n ↦
-    div_nonneg (divisorFun_two_pos n).le n.cast_nonneg
+    div_nonneg (divisorFun_pos two_pos n).le n.cast_nonneg
   have h1 := Finset.sum_le_sum_of_subset_of_nonneg hsub fun n _ _ ↦ hnn n
   have h2 := Finset.sum_union_inter (s₁ := Finset.Icc 1 ⌊y⌋₊) (s₂ := block k)
     (f := fun n : ℕ ↦ divisorFun 2 n / n)
@@ -180,7 +183,6 @@ private noncomputable def blockPoly (k : ℕ) : MvPolynomial Nat.Primes ℂ :=
 private theorem coeff_blockPoly (k : ℕ) (κ : Nat.Primes →₀ ℕ) :
     (blockPoly k).coeff κ =
       if κ ∈ blockExp k then (blockCoeff k (primeProd κ) : ℂ) else 0 := by
-  classical
   rw [blockPoly, MvPolynomial.coeff_sum]
   simp only [MvPolynomial.coeff_monomial]
   exact Finset.sum_ite_eq' (blockExp k) κ fun x ↦ (blockCoeff k (primeProd x) : ℂ)
@@ -218,8 +220,8 @@ private theorem blockTerm_eq (k l : ℕ) {m n : ℕ} (hm : m ≠ 0) (hn : n ≠ 
 private theorem blockForm_nonneg (k l : ℕ) : 0 ≤ blockForm k l :=
   Finset.sum_nonneg fun m _ ↦ Finset.sum_nonneg fun n _ ↦ mul_nonneg
     (mul_nonneg
-      (mul_nonneg (by positivity) (div_nonneg (divisorFun_two_pos m).le (Real.sqrt_nonneg _)))
-      (mul_nonneg (by positivity) (div_nonneg (divisorFun_two_pos n).le (Real.sqrt_nonneg _))))
+      (mul_nonneg (by positivity) (div_nonneg (divisorFun_pos two_pos m).le (Real.sqrt_nonneg _)))
+      (mul_nonneg (by positivity) (div_nonneg (divisorFun_pos two_pos n).le (Real.sqrt_nonneg _))))
     (hilbertKernel_nonneg _)
 
 private theorem blockForm_comm (k l : ℕ) : blockForm k l = blockForm l k := by
@@ -254,8 +256,8 @@ private theorem le_blockForm_self {k : ℕ} (hk : 1 ≤ k) : 81 / 256 ≤ blockF
       linarith
     refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left ?_ ?_) (by positivity)
     · exact inv_anti₀ (pow_pos hlog 2) (pow_le_pow_left₀ hlog.le hle 2)
-    · exact mul_nonneg (div_nonneg (divisorFun_two_pos m).le (Nat.cast_nonneg _))
-        (div_nonneg (divisorFun_two_pos n).le (Nat.cast_nonneg _))
+    · exact mul_nonneg (div_nonneg (divisorFun_pos two_pos m).le (Nat.cast_nonneg _))
+        (div_nonneg (divisorFun_pos two_pos n).le (Nat.cast_nonneg _))
   refine le_trans ?_ h1
   have h2 := le_blockSum hk
   have h3 : (9 * 64 ^ k) * (9 * 64 ^ k) ≤ blockSum k * blockSum k :=
@@ -287,13 +289,13 @@ private theorem blockForm_le {k l : ℕ} (hlk : l < k) :
       linarith
     refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left ?_ ?_) (by positivity)
     · exact inv_anti₀ (by positivity) (pow_le_pow_left₀ (by positivity) hle 2)
-    · exact mul_nonneg (div_nonneg (divisorFun_two_pos m).le (Nat.cast_nonneg _))
-        (div_nonneg (divisorFun_two_pos n).le (Nat.cast_nonneg _))
+    · exact mul_nonneg (div_nonneg (divisorFun_pos two_pos m).le (Nat.cast_nonneg _))
+        (div_nonneg (divisorFun_pos two_pos n).le (Nat.cast_nonneg _))
   refine h1.trans ?_
   have h3 : blockSum k * blockSum l ≤
       (64 * Real.exp 1 * 64 ^ k) * (64 * Real.exp 1 * 64 ^ l) :=
     mul_le_mul (blockSum_le k) (blockSum_le l)
-      (Finset.sum_nonneg fun n _ ↦ div_nonneg (divisorFun_two_pos n).le (Nat.cast_nonneg _))
+      (Finset.sum_nonneg fun n _ ↦ div_nonneg (divisorFun_pos two_pos n).le (Nat.cast_nonneg _))
       (by positivity)
   refine (mul_le_mul_of_nonneg_left h3 (by positivity)).trans_eq ?_
   rw [hc, h64, h64]
@@ -312,7 +314,7 @@ private theorem sum_norm_sq_blockCoeff_le (k : ℕ) :
     intro κ hκ
     have hn : (0 : ℝ) < primeProd κ := by
       exact_mod_cast Nat.pos_of_ne_zero (primeProd_ne_zero κ)
-    have hd := (divisorFun_two_pos (primeProd κ)).ne'
+    have hd := (divisorFun_pos two_pos (primeProd κ)).ne'
     rw [coeff_blockPoly, ite_eq_left hκ, Complex.norm_real, Real.norm_eq_abs, sq_abs,
       ← divisorFun_primeProd, blockCoeff, mul_pow, div_pow, Real.sq_sqrt hn.le, h64]
     field_simp
@@ -458,8 +460,118 @@ private theorem le_norm_sum_of_diag {R : ℕ} (h : Fin R → Fin R → ℝ) (c :
   rw [norm_neg, sub_neg_eq_add] at this
   linarith
 
-/-- The Hilbert type form is not a limit of forms of finite rank. -/
-theorem hilbertSymbol_not_compact_aux :
+/-! ### Combinations of the polynomials of different blocks -/
+
+section Combination
+
+variable {R : ℕ} {ν : Fin R → ℕ}
+
+private theorem notMem_blockExp_of_ne (hν : Function.Injective ν) {i j : Fin R} (hij : i ≠ j)
+    {κ : Nat.Primes →₀ ℕ} (hi : κ ∈ blockExp (ν i)) : κ ∉ blockExp (ν j) := by
+  intro hj
+  rw [mem_blockExp] at hi hj
+  rcases lt_or_gt_of_ne (hν.ne hij) with h | h
+  · exact Finset.disjoint_left.1 (disjoint_block h) hi hj
+  · exact Finset.disjoint_left.1 (disjoint_block h) hj hi
+
+private theorem coeff_sum_blockPoly (d : Fin R → ℂ) (κ : Nat.Primes →₀ ℕ) :
+    (∑ j, d j • blockPoly (ν j)).coeff κ = ∑ j, d j * (blockPoly (ν j)).coeff κ := by
+  rw [MvPolynomial.coeff_sum]
+  simp only [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul]
+
+private theorem coeff_zero_sum_blockPoly (hν1 : ∀ j, 1 ≤ ν j) (d : Fin R → ℂ) :
+    (∑ j, d j • blockPoly (ν j)).coeff 0 = 0 := by
+  rw [coeff_sum_blockPoly]
+  refine Finset.sum_eq_zero fun j _ ↦ ?_
+  rw [coeff_blockPoly, ite_eq_right, mul_zero]
+  intro h
+  rw [mem_blockExp, primeProd_zero] at h
+  exact absurd (two_le_of_mem_block (hν1 j) h) (by norm_num)
+
+/-- The blocks are disjoint, so the norms of the polynomials add in square. -/
+private theorem polyNorm_sq_sum_blockPoly_le (hν : Function.Injective ν) (d : Fin R → ℂ) :
+    polyNorm 2 2 (polyFun (∑ j, d j • blockPoly (ν j))) ^ 2 ≤
+      ENNReal.ofReal (64 * Real.exp 1 * ∑ i, ‖d i‖ ^ 2) := by
+  set S := Finset.univ.biUnion fun i : Fin R ↦ blockExp (ν i) with hS
+  have hsupp : (∑ j, d j • blockPoly (ν j)).support ⊆ S := by
+    intro κ hκ
+    rw [MvPolynomial.mem_support_iff, coeff_sum_blockPoly] at hκ
+    by_contra h
+    refine hκ (Finset.sum_eq_zero fun j _ ↦ ?_)
+    rw [coeff_blockPoly, ite_eq_right, mul_zero]
+    exact fun hj ↦ h (Finset.mem_biUnion.2 ⟨j, Finset.mem_univ _, hj⟩)
+  have hnn : ∀ κ, 0 ≤ ‖(∑ j, d j • blockPoly (ν j)).coeff κ‖ ^ 2 / multiCoeff 2 κ := fun κ ↦
+    div_nonneg (sq_nonneg _) (multiCoeff_pos two_pos κ).le
+  rw [polyNorm_two_sq_polyFun_ofReal one_le_two]
+  refine ENNReal.ofReal_le_ofReal ((Finset.sum_le_sum_of_subset_of_nonneg hsupp
+    fun κ _ _ ↦ hnn κ).trans ?_)
+  rw [hS, Finset.sum_biUnion fun i _ j _ hij ↦
+    Finset.disjoint_left.2 fun κ hi ↦ notMem_blockExp_of_ne hν hij hi, Finset.mul_sum]
+  refine Finset.sum_le_sum fun i _ ↦ ?_
+  have h : ∀ κ ∈ blockExp (ν i),
+      ‖(∑ j, d j • blockPoly (ν j)).coeff κ‖ ^ 2 / multiCoeff 2 κ =
+        ‖d i‖ ^ 2 * (‖(blockPoly (ν i)).coeff κ‖ ^ 2 / multiCoeff 2 κ) := by
+    intro κ hκ
+    have e : (∑ j, d j • blockPoly (ν j)).coeff κ = d i * (blockPoly (ν i)).coeff κ := by
+      rw [coeff_sum_blockPoly]
+      refine Finset.sum_eq_single i (fun j _ hji ↦ ?_) fun h ↦ (h (Finset.mem_univ i)).elim
+      rw [coeff_blockPoly, ite_eq_right (notMem_blockExp_of_ne hν hji.symm hκ), mul_zero]
+    rw [e, norm_mul, mul_pow, mul_div_assoc]
+  rw [Finset.sum_congr rfl h, ← Finset.mul_sum, mul_comm (64 * Real.exp 1)]
+  exact mul_le_mul_of_nonneg_left (sum_norm_sq_blockCoeff_le _) (sq_nonneg _)
+
+/-- The value of the form on combinations of the polynomials. -/
+private theorem symbolPairing_sum_blockPoly (c d : Fin R → ℂ) :
+    symbolPairing 2 hilbertSymbol
+        ((∑ j, c j • blockPoly (ν j)) * ∑ j, d j • blockPoly (ν j)) =
+      ∑ i, ∑ j, c i * d j * (blockForm (ν i) (ν j) : ℂ) := by
+  rw [← symbolPairingₗ_apply, Finset.sum_mul_sum, map_sum]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [map_sum]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  rw [smul_mul_smul_comm, map_smul, blockForm_eq, smul_eq_mul]
+
+end Combination
+
+/-- A linear map of finite rank vanishes on a nontrivial combination of any `rank + 1` vectors. -/
+private theorem exists_combination_eq_zero {V W : Type*} [AddCommGroup V] [Module ℂ V]
+    [AddCommGroup W] [Module ℂ W] (K : V →ₗ[ℂ] W) (hK : LinearMap.rank K < Cardinal.aleph0) :
+    ∃ R : ℕ, ∀ F : Fin R → V, ∃ c : Fin R → ℂ, K (∑ j, c j • F j) = 0 ∧ ∃ j, c j ≠ 0 := by
+  have : FiniteDimensional ℂ (LinearMap.range K) := Module.rank_lt_aleph0_iff.1 hK
+  refine ⟨Module.finrank ℂ (LinearMap.range K) + 1, fun F ↦ ?_⟩
+  have hdep : ¬ LinearIndependent ℂ fun j ↦ (⟨K (F j), F j, rfl⟩ : LinearMap.range K) := by
+    intro h
+    have := h.fintype_card_le_finrank
+    rw [Fintype.card_fin] at this
+    omega
+  obtain ⟨c, hc, hne⟩ := Fintype.not_linearIndependent_iff.1 hdep
+  refine ⟨c, ?_, hne⟩
+  have := congrArg (Submodule.subtype _) hc
+  simpa only [map_sum, map_smul, map_zero, Submodule.subtype_apply] using this
+
+/-- On the sparse subsequence the form dominates the sum of the squares of the coefficients. -/
+private theorem le_norm_symbolPairing_sparse {t R : ℕ} (ht1 : 1 ≤ t)
+    (ht : ∀ i < R, ∑ j ∈ (Finset.range R).erase i,
+      blockForm (t * (i + 1)) (t * (j + 1)) ≤ 81 / 512) (c : Fin R → ℂ) :
+    81 / 512 * ∑ i, ‖c i‖ ^ 2 ≤ ‖symbolPairing 2 hilbertSymbol
+      ((∑ j, c j • blockPoly (t * (j.val + 1))) *
+        ∑ j, conj (c j) • blockPoly (t * (j.val + 1)))‖ := by
+  rw [symbolPairing_sum_blockPoly (ν := fun j : Fin R ↦ t * (j.val + 1))]
+  refine le_norm_sum_of_diag (fun i j ↦ blockForm (t * (i.val + 1)) (t * (j.val + 1))) c
+    (fun _ _ ↦ blockForm_nonneg _ _) (fun _ _ ↦ blockForm_comm _ _)
+    (fun i ↦ le_blockForm_self (Nat.mul_pos ht1 i.val.succ_pos)) fun i ↦ ?_
+  refine le_of_eq_of_le ?_ (ht i.val i.isLt)
+  refine Finset.sum_bij (fun j _ ↦ j.val) (fun j hj ↦ ?_) (fun a _ b _ h ↦ Fin.ext h)
+    (fun b hb ↦ ?_) fun j _ ↦ rfl
+  · rw [Finset.mem_erase, Finset.mem_range]
+    exact ⟨fun h ↦ (Finset.mem_erase.1 hj).1 (Fin.ext h), j.isLt⟩
+  · rw [Finset.mem_erase, Finset.mem_range] at hb
+    exact ⟨⟨b, hb.2⟩, Finset.mem_erase.2 ⟨fun h ↦ hb.1 (congrArg Fin.val h),
+      Finset.mem_univ _⟩, rfl⟩
+
+/-- **Theorem 13**: the form is not compact on `𝒜²₀ × 𝒜²₀`: it is not a limit of forms of finite
+rank. -/
+theorem hilbertSymbol_not_compact :
     ∃ c > (0 : ℝ), ∀ K : MvPolynomial Nat.Primes ℂ →ₗ[ℂ] MvPolynomial Nat.Primes ℂ →ₗ[ℂ] ℂ,
       LinearMap.rank K < Cardinal.aleph0 →
       ∃ f g : MvPolynomial Nat.Primes ℂ, f.coeff 0 = 0 ∧ g.coeff 0 = 0 ∧
@@ -469,115 +581,20 @@ theorem hilbertSymbol_not_compact_aux :
   have hC0 : 0 < C := by positivity
   refine ⟨81 / 512 / C, by positivity, fun K hK ↦ ?_⟩
   obtain ⟨t, ht1, ht⟩ := exists_sparse
-  have : FiniteDimensional ℂ (LinearMap.range K) := Module.rank_lt_aleph0_iff.1 hK
-  set R := Module.finrank ℂ (LinearMap.range K) + 1
+  obtain ⟨R, hR⟩ := exists_combination_eq_zero K hK
   set ν : Fin R → ℕ := fun j ↦ t * (j.val + 1)
-  set F : Fin R → MvPolynomial Nat.Primes ℂ := fun j ↦ blockPoly (ν j) with hF
+  have hν : Function.Injective ν := fun a b h ↦
+    Fin.ext (Nat.succ_injective (Nat.eq_of_mul_eq_mul_left ht1 h))
   have hν1 : ∀ j, 1 ≤ ν j := fun j ↦ Nat.mul_pos ht1 (Nat.succ_pos _)
-  -- a combination in the kernel of `K`
-  obtain ⟨c, hc, j0, hj0⟩ : ∃ c : Fin R → ℂ, ∑ j, c j • K (F j) = 0 ∧ ∃ j, c j ≠ 0 := by
-    have hdep : ¬ LinearIndependent ℂ fun j ↦ (⟨K (F j), F j, rfl⟩ : LinearMap.range K) := by
-      intro h
-      have := h.fintype_card_le_finrank
-      rw [Fintype.card_fin] at this
-      omega
-    obtain ⟨c, hc, hne⟩ := Fintype.not_linearIndependent_iff.1 hdep
-    refine ⟨c, ?_, hne⟩
-    have := congrArg (Submodule.subtype _) hc
-    simpa only [map_sum, map_smul, map_zero, Submodule.subtype_apply] using this
-  set f := ∑ j, c j • F j with hf
-  set g := ∑ j, conj (c j) • F j with hg
-  have hKf : K f = 0 := by
-    rw [hf, map_sum]
-    simpa only [map_smul] using hc
-  -- the value of the form
-  have hval : symbolPairing 2 hilbertSymbol (f * g) =
-      ∑ i, ∑ j, c i * conj (c j) * (blockForm (ν i) (ν j) : ℂ) := by
-    rw [← symbolPairingₗ_apply, hf, hg, Finset.sum_mul_sum, map_sum]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [map_sum]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    rw [smul_mul_smul_comm, map_smul, blockForm_eq, smul_eq_mul]
-  set Q : ℝ := ∑ i, ‖c i‖ ^ 2 with hQ
+  -- a combination in the kernel of `K`, and the combination with the conjugate coefficients
+  obtain ⟨c, hKf, j0, hj0⟩ := hR fun j ↦ blockPoly (ν j)
+  set f := ∑ j, c j • blockPoly (ν j) with hf
+  set g := ∑ j, conj (c j) • blockPoly (ν j) with hg
+  set Q : ℝ := ∑ i, ‖c i‖ ^ 2
   have hQ0 : 0 < Q := Finset.sum_pos' (fun _ _ ↦ sq_nonneg _)
     ⟨j0, Finset.mem_univ _, pow_pos (norm_pos_iff.2 hj0) 2⟩
-  have hbig : 81 / 512 * Q ≤ ‖symbolPairing 2 hilbertSymbol (f * g)‖ := by
-    rw [hval]
-    refine le_norm_sum_of_diag (fun i j ↦ blockForm (ν i) (ν j)) c
-      (fun _ _ ↦ blockForm_nonneg _ _) (fun _ _ ↦ blockForm_comm _ _)
-      (fun i ↦ le_blockForm_self (hν1 i)) fun i ↦ ?_
-    refine le_of_eq_of_le ?_ (ht R i.val i.isLt)
-    refine Finset.sum_bij (fun j _ ↦ j.val) (fun j hj ↦ ?_) (fun a _ b _ h ↦ Fin.ext h)
-      (fun b hb ↦ ?_) fun j _ ↦ rfl
-    · rw [Finset.mem_erase, Finset.mem_range]
-      exact ⟨fun h ↦ (Finset.mem_erase.1 hj).1 (Fin.ext h), j.isLt⟩
-    · rw [Finset.mem_erase, Finset.mem_range] at hb
-      exact ⟨⟨b, hb.2⟩, Finset.mem_erase.2 ⟨fun h ↦ hb.1 (congrArg Fin.val h),
-        Finset.mem_univ _⟩, rfl⟩
-  -- the norms
-  have hdisj : ∀ i j : Fin R, i ≠ j → ∀ κ, κ ∈ blockExp (ν i) → κ ∉ blockExp (ν j) := by
-    intro i j hij κ hi hj
-    rw [mem_blockExp] at hi hj
-    rcases lt_or_gt_of_ne (Fin.val_ne_of_ne hij) with h | h
-    · exact Finset.disjoint_left.1 (disjoint_block (Nat.mul_lt_mul_of_pos_left
-        (by omega : i.val + 1 < j.val + 1) ht1)) hi hj
-    · exact Finset.disjoint_left.1 (disjoint_block (Nat.mul_lt_mul_of_pos_left
-        (by omega : j.val + 1 < i.val + 1) ht1)) hj hi
-  have hcoeff : ∀ (d : Fin R → ℂ) (i : Fin R) κ, κ ∈ blockExp (ν i) →
-      (∑ j, d j • F j).coeff κ = d i * (F i).coeff κ := by
-    intro d i κ hκ
-    rw [MvPolynomial.coeff_sum, Finset.sum_eq_single i]
-    · rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul]
-    · intro j _ hji
-      rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hF, coeff_blockPoly,
-        ite_eq_right (hdisj i j hji.symm κ hκ),
-        mul_zero]
-    · exact fun h ↦ (h (Finset.mem_univ i)).elim
-  have hnorm : ∀ d : Fin R → ℂ, (∀ i, ‖d i‖ = ‖c i‖) →
-      polyNorm 2 2 (polyFun (∑ j, d j • F j)) ^ 2 ≤ ENNReal.ofReal (C * Q) := by
-    classical
-    intro d hd
-    set S := Finset.univ.biUnion fun i : Fin R ↦ blockExp (ν i) with hS
-    have hsupp : (∑ j, d j • F j).support ⊆ S := by
-      intro κ hκ
-      rw [MvPolynomial.mem_support_iff] at hκ
-      by_contra h
-      refine hκ ?_
-      rw [MvPolynomial.coeff_sum]
-      refine Finset.sum_eq_zero fun j _ ↦ ?_
-      rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hF, coeff_blockPoly, ite_eq_right,
-        mul_zero]
-      exact fun hj ↦ h (Finset.mem_biUnion.2 ⟨j, Finset.mem_univ _, hj⟩)
-    have hmc : ∀ κ : Nat.Primes →₀ ℕ, 0 < multiCoeff 2 κ := fun κ ↦
-      Finset.prod_pos fun _ _ ↦ binomCoeff_pos (by norm_num) _
-    have hnn : ∀ κ, 0 ≤ ‖(∑ j, d j • F j).coeff κ‖ ^ 2 / multiCoeff 2 κ := fun κ ↦
-      div_nonneg (sq_nonneg _) (hmc κ).le
-    rw [polyNorm_two_sq_polyFun one_le_two]
-    have e : ∀ κ, ‖(∑ j, d j • F j).coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff 2 κ) =
-        ENNReal.ofReal (‖(∑ j, d j • F j).coeff κ‖ ^ 2 / multiCoeff 2 κ) := fun κ ↦ by
-      rw [ENNReal.ofReal_div_of_pos (hmc κ), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    simp only [e]
-    rw [← ENNReal.ofReal_sum_of_nonneg fun κ _ ↦ hnn κ]
-    refine ENNReal.ofReal_le_ofReal ((Finset.sum_le_sum_of_subset_of_nonneg hsupp
-      fun κ _ _ ↦ hnn κ).trans ?_)
-    rw [hS, Finset.sum_biUnion fun i _ j _ hij ↦
-      Finset.disjoint_left.2 fun κ hi ↦ hdisj i j hij κ hi, hQ, Finset.mul_sum]
-    refine Finset.sum_le_sum fun i _ ↦ ?_
-    have h : ∀ κ ∈ blockExp (ν i), ‖(∑ j, d j • F j).coeff κ‖ ^ 2 / multiCoeff 2 κ =
-        ‖c i‖ ^ 2 * (‖(blockPoly (ν i)).coeff κ‖ ^ 2 / multiCoeff 2 κ) := by
-      intro κ hκ
-      rw [hcoeff d i κ hκ, norm_mul, hd, mul_pow, mul_div_assoc]
-    rw [Finset.sum_congr rfl h, ← Finset.mul_sum, mul_comm C]
-    exact mul_le_mul_of_nonneg_left (sum_norm_sq_blockCoeff_le _) (sq_nonneg _)
-  have hzero : ∀ d : Fin R → ℂ, (∑ j, d j • F j).coeff 0 = 0 := by
-    intro d
-    rw [MvPolynomial.coeff_sum]
-    refine Finset.sum_eq_zero fun j _ ↦ ?_
-    rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hF, coeff_blockPoly, ite_eq_right,
-      mul_zero]
-    intro h
-    rw [mem_blockExp, primeProd_zero] at h
-    exact absurd (two_le_of_mem_block (hν1 j) h) (by norm_num)
+  have hbig : 81 / 512 * Q ≤ ‖symbolPairing 2 hilbertSymbol (f * g)‖ :=
+    le_norm_symbolPairing_sparse ht1 (ht R) c
   -- normalization
   set N : ℝ := C * Q with hN
   have hN0 : 0 < N := mul_pos hC0 hQ0
@@ -586,20 +603,25 @@ theorem hilbertSymbol_not_compact_aux :
   have hss : s * s = (N : ℂ)⁻¹ := by
     rw [hs, ← Complex.ofReal_mul, ← mul_inv, Real.mul_self_sqrt hN0.le, Complex.ofReal_inv]
   have hunit : ∀ d : Fin R → ℂ, (∀ i, ‖d i‖ = ‖c i‖) →
-      polyNorm 2 2 (polyFun (s • ∑ j, d j • F j)) ≤ 1 := by
+      polyNorm 2 2 (polyFun (s • ∑ j, d j • blockPoly (ν j))) ≤ 1 := by
     intro d hd
-    have e : polyFun (s • ∑ j, d j • F j) = s • polyFun (∑ j, d j • F j) := by
+    have e : polyFun (s • ∑ j, d j • blockPoly (ν j)) =
+        s • polyFun (∑ j, d j • blockPoly (ν j)) := by
       funext z
       simp [polyFun, MvPolynomial.smul_eval]
+    have hnorm := polyNorm_sq_sum_blockPoly_le hν d
+    simp only [hd] at hnorm
     rw [e, polyNorm, eLpNorm_const_smul, ← polyNorm]
     refine (ENNReal.pow_le_pow_left_iff two_ne_zero).1 ?_
     rw [one_pow, mul_pow]
-    refine (mul_le_mul_right (hnorm d hd) _).trans_eq ?_
+    refine (mul_le_mul_right hnorm _).trans_eq ?_
     rw [← ofReal_norm, hsn, ← ENNReal.ofReal_pow (by positivity), inv_pow, Real.sq_sqrt hN0.le,
       ← ENNReal.ofReal_mul (by positivity), inv_mul_cancel₀ hN0.ne', ENNReal.ofReal_one]
   refine ⟨s • f, s • g, ?_, ?_, hunit c fun _ ↦ rfl, hunit _ fun i ↦ RCLike.norm_conj _, ?_⟩
-  · rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hf, hzero, mul_zero]
-  · rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hg, hzero, mul_zero]
+  · rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hf, coeff_zero_sum_blockPoly hν1,
+      mul_zero]
+  · rw [MvPolynomial.smul_eq_C_mul, MvPolynomial.coeff_C_mul, hg, coeff_zero_sum_blockPoly hν1,
+      mul_zero]
   have hK0 : K (s • f) (s • g) = 0 := by
     simp only [map_smul, hKf, LinearMap.zero_apply, smul_zero]
   rw [hK0, sub_zero, smul_mul_smul_comm, hss, ← symbolPairingₗ_apply, map_smul,

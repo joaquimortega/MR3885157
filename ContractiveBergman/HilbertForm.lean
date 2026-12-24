@@ -6,13 +6,22 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
-public import ContractiveBergman.Dirichlet
 public import ContractiveBergman.HilbertForm.Basic
 public import ContractiveBergman.HilbertForm.NonCompact
 public import ContractiveBergman.HilbertForm.Bounded
 
 /-!
 # A Hilbert type form: Theorem 13 and Theorem 16
+
+Section 5 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities for Bergman
+spaces and multiplicative Hankel forms*: the form (24) on `𝒜²` with symbol `φ`,
+`ρ(n) = d(n)/(√n log² n)`.
+
+This file has the formulas: (23) for the form, and the representation of `φ` as the integral of
+`(ζ(s + σ)² - 1)(σ - 1/2)` over `σ > 1/2`, which is checked term by term with a Gamma integral. That
+the form is bounded and that `φ` defines functionals on `A^p`, `p > 1`, is proved in
+`ContractiveBergman.HilbertForm.Bounded`, and that the form is not compact in
+`ContractiveBergman.HilbertForm.NonCompact`.
 -/
 
 @[expose] public section
@@ -190,23 +199,5 @@ theorem integral_zeta_sq {s : ℂ} (hs : 1 / 2 < s.re) :
   rw [neg_add, Complex.cpow_add _ _ hn0, Complex.ofReal_mul (((n + 2 : ℕ) : ℝ) ^ (-σ)),
     Complex.ofReal_cpow (Nat.cast_nonneg _), Complex.ofReal_neg, Complex.ofReal_natCast]
   ring
-
-/-- **Theorem 13**: the form is bounded, also on `𝒜² × 𝒜²`. -/
-theorem hankelNorm_hilbertSymbol_lt_top : hankelNorm 2 hilbertSymbol < ∞ :=
-  hankelNorm_hilbertSymbol_lt_top_aux
-
-/-- **Theorem 13**: the form is not compact on `𝒜²₀ × 𝒜²₀`: it is not a limit of forms of finite
-rank. -/
-theorem hilbertSymbol_not_compact :
-    ∃ c > (0 : ℝ), ∀ K : MvPolynomial Nat.Primes ℂ →ₗ[ℂ] MvPolynomial Nat.Primes ℂ →ₗ[ℂ] ℂ,
-      LinearMap.rank K < Cardinal.aleph0 →
-      ∃ f g : MvPolynomial Nat.Primes ℂ, f.coeff 0 = 0 ∧ g.coeff 0 = 0 ∧
-        polyNorm 2 2 (polyFun f) ≤ 1 ∧ polyNorm 2 2 (polyFun g) ≤ 1 ∧
-        c ≤ ‖symbolPairing 2 hilbertSymbol (f * g) - K f g‖ :=
-  hilbertSymbol_not_compact_aux
-
-/-- **Theorem 16**: `φ` defines a bounded functional on `A^p(𝔻^∞)` for every `p > 1`. -/
-theorem theorem16 {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ :=
-  theorem16_aux hp
 
 end ContractiveBergman

@@ -10,6 +10,18 @@ public import ContractiveBergman.MultiCoeff
 
 /-!
 # General divisor functions
+
+The divisor functions `d_α` of Section 4 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt,
+*Contractive inequalities for Bergman spaces and multiplicative Hankel forms*, defined through the
+factorization by `d_α(∏ p^{κ_p}) = ∏ c_α(κ_p)`.
+
+The exponents `κ` are in bijection with the positive integers. Since `d_α` is multiplicative, the
+identities (19), `∑ d_α(n) n^{-s} = ζ(s)^α`, and (20), `d_α * d_β = d_{α+β}`, follow from the
+corresponding facts on the coefficients `c_α(k)` at prime powers, (19) through Euler products. The
+paper uses the asymptotic formula (26) for the partial sums of `d_α(n) / n`; here it is replaced by
+the upper bound `e (1 + log x)^α`, proved with Rankin's trick. The file also has a Schur test for
+finite sums, used for the bilinear forms of Theorems 10, 13 and 23, and the Dirichlet series of
+`|μ|`.
 -/
 
 @[expose] public section
@@ -24,7 +36,7 @@ variable {α β : ℝ}
 /-! ### Basic facts -/
 
 /-- The embedding of the primes into the integers. -/
-private def primesEmb : Nat.Primes ↪ ℕ := ⟨Subtype.val, Subtype.val_injective⟩
+private def primesEmb : Nat.Primes ↪ ℕ := Function.Embedding.subtype _
 
 private theorem primeProd_eq_prod_embDomain (κ : Nat.Primes →₀ ℕ) :
     primeProd κ = (κ.embDomain primesEmb).prod (· ^ ·) := by
@@ -41,6 +53,11 @@ private theorem factorization_primeProd (κ : Nat.Primes →₀ ℕ) :
 
 private theorem binomCoeff_nonneg (hα : 0 ≤ α) (j : ℕ) : 0 ≤ binomCoeff α j :=
   Finset.prod_nonneg fun _ _ ↦ by positivity
+
+/-- `d_α(n) > 0` for `α > 0`. -/
+theorem divisorFun_pos (hα : 0 < α) (n : ℕ) : 0 < divisorFun α n := by
+  unfold divisorFun Finsupp.prod
+  exact Finset.prod_pos fun _ _ ↦ binomCoeff_pos hα _
 
 private theorem divisorFun_nonneg (hα : 0 ≤ α) (n : ℕ) : 0 ≤ divisorFun α n := by
   unfold divisorFun Finsupp.prod
@@ -105,8 +122,18 @@ private theorem prime_rpow_neg_lt_one {p : ℕ} (hp : p.Prime) {s : ℝ} (hs : 0
 
 private theorem pow_rpow_neg (p k : ℕ) (s : ℝ) :
     ((p ^ k : ℕ) : ℝ) ^ (-s) = ((p : ℝ) ^ (-s)) ^ k := by
-  rw [Nat.cast_pow, ← Real.rpow_natCast_mul p.cast_nonneg, mul_comm,
-    Real.rpow_mul_natCast p.cast_nonneg]
+  rw [Nat.cast_pow, Real.rpow_pow_comm p.cast_nonneg]
+
+/-- The terms of `∑ d_α(n) n^{-s}` are multiplicative. -/
+private theorem divisorFun_mul_rpow (α : ℝ) {s : ℝ} (hs : 0 < s) {m n : ℕ} (h : Nat.Coprime m n) :
+    divisorFun α (m * n) * ((m * n : ℕ) : ℝ) ^ (-s) =
+      (divisorFun α m * (m : ℝ) ^ (-s)) * (divisorFun α n * (n : ℝ) ^ (-s)) := by
+  rcases eq_or_ne m 0 with rfl | hm
+  · simp [Real.zero_rpow (neg_ne_zero.2 hs.ne')]
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp [Real.zero_rpow (neg_ne_zero.2 hs.ne')]
+  rw [divisorFun_mul h hm hn, Nat.cast_mul, Real.mul_rpow m.cast_nonneg n.cast_nonneg]
+  ring
 
 /-- The local factor of `∑ d_α(n) n^{-s}`. -/
 private theorem hasSum_divisorFun_prime_pow (α : ℝ) {p : ℕ} (hp : p.Prime) {s : ℝ} (hs : 0 < s) :
@@ -127,14 +154,7 @@ private theorem hasSum_smoothNumbers_divisorFun (α : ℝ) {s : ℝ} (hs : 0 < s
       (∏ p ∈ N.primesBelow, (1 - (p : ℝ) ^ (-s)) ^ (-α)) := by
   have h := EulerProduct.summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum
     (f := fun n : ℕ ↦ divisorFun α n * (n : ℝ) ^ (-s)) (by simp [divisorFun_one_right])
-    (fun {m n} hmn ↦ by
-      rcases eq_or_ne m 0 with rfl | hm
-      · simp [Real.zero_rpow (neg_ne_zero.2 hs.ne')]
-      rcases eq_or_ne n 0 with rfl | hn
-      · simp [Real.zero_rpow (neg_ne_zero.2 hs.ne')]
-      rw [divisorFun_mul hmn hm hn, Nat.cast_mul,
-        Real.mul_rpow m.cast_nonneg n.cast_nonneg]
-      ring)
+    (fun hmn ↦ divisorFun_mul_rpow α hs hmn)
     (fun hp ↦ (hasSum_divisorFun_prime_pow α hp hs).summable.norm) N
   rw [Finset.prod_congr rfl fun p hp ↦
     (hasSum_divisorFun_prime_pow α (Nat.prime_of_mem_primesBelow hp) hs).tsum_eq] at h
@@ -159,7 +179,6 @@ private theorem sum_divisorFun_rpow_le (hα : 0 ≤ α) {s : ℝ} (hs : 1 < s) (
       (Nat.lt_succ_of_le (Finset.le_sup (f := id) hn))
   have h1 : ∀ p ∈ N.primesBelow, 0 ≤ 1 - (p : ℝ) ^ (-s) := fun p hp ↦
     sub_nonneg.2 (prime_rpow_neg_lt_one (Nat.prime_of_mem_primesBelow hp) hs0).le
-  classical
   calc ∑ n ∈ t, divisorFun α n * (n : ℝ) ^ (-s)
       = ∑ m ∈ t.subtype (· ∈ N.smoothNumbers), divisorFun α m * ((m : ℕ) : ℝ) ^ (-s) := by
         rw [Finset.sum_subtype_of_mem (fun n ↦ divisorFun α n * (n : ℝ) ^ (-s)) hmem]
@@ -236,24 +255,15 @@ theorem hasSum_divisorFun (hα : 0 ≤ α) {s : ℝ} (hs : 1 < s) :
     rw [hzsum.tsum_eq_zero_add, Nat.cast_zero, Real.zero_rpow (neg_ne_zero.2 hs0.ne'), zero_add]
   have hzpos : 0 < ∑' n : ℕ, (n : ℝ) ^ (-s) :=
     hzsum.tsum_pos (fun _ ↦ by positivity) 1 (by simp)
-  -- the Euler product of `ζ`
-  have hmul : ∀ {β : ℝ} {m n : ℕ}, Nat.Coprime m n →
-      divisorFun β (m * n) * ((m * n : ℕ) : ℝ) ^ (-s) =
-        (divisorFun β m * (m : ℝ) ^ (-s)) * (divisorFun β n * (n : ℝ) ^ (-s)) := by
-    intro β m n hmn
-    rcases eq_or_ne m 0 with rfl | hm
-    · simp [Real.zero_rpow (neg_ne_zero.2 hs0.ne')]
-    rcases eq_or_ne n 0 with rfl | hn
-    · simp [Real.zero_rpow (neg_ne_zero.2 hs0.ne')]
-    rw [divisorFun_mul hmn hm hn, Nat.cast_mul, Real.mul_rpow m.cast_nonneg n.cast_nonneg]
-    ring
+  -- the Euler products of `ζ` and of the series of `d_β`
   have hprod : ∀ β : ℝ, Summable (fun n : ℕ ↦ divisorFun β n * (n : ℝ) ^ (-s)) →
       HasProd (fun p : Nat.Primes ↦ (1 - (p : ℝ) ^ (-s)) ^ (-β))
         (∑' n : ℕ, divisorFun β n * (n : ℝ) ^ (-s)) := by
     intro β hβ
     have h := EulerProduct.eulerProduct_hasProd
       (f := fun n : ℕ ↦ divisorFun β n * (n : ℝ) ^ (-s)) (by simp [divisorFun_one_right])
-      (fun {m n} h ↦ hmul h) hβ.norm (by simp [Real.zero_rpow (neg_ne_zero.2 hs0.ne')])
+      (fun h ↦ divisorFun_mul_rpow β hs0 h) hβ.norm
+      (by simp [Real.zero_rpow (neg_ne_zero.2 hs0.ne')])
     exact h.congr_fun fun p ↦ (hasSum_divisorFun_prime_pow β p.prop hs0).tsum_eq.symm
   have h1 := hprod 1 (by simpa only [divisorFun_one_left, one_mul] using hzsum)
   simp only [divisorFun_one_left, one_mul] at h1

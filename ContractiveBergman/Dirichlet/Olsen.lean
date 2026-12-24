@@ -13,7 +13,14 @@ public import TauCeti.Probability.Distributions.Cauchy.Basic
 /-!
 # Olsen's embedding of the Bergman space of Dirichlet series in the half-plane
 
-An elementary proof with a Schur test.
+The inequality `∫_{ℂ_{1/2}} |∑ a_n n^{-s}|² dμ_4 ≤ C ∑ |a_n|² / d_4(n)`, which Bayart, Brevig,
+Haimi, Ortega-Cerdà and Perfekt (*Contractive inequalities for Bergman spaces and multiplicative
+Hankel forms*, proof of Theorem 10) quote from J.-F. Olsen. The proof given here is elementary. It
+is enough to treat finite sums, by Fatou's lemma. On the vertical line `Re s = 1/2 + x` the weight
+is at most `192/π · x² (1+x)^{-6} (1+t²)^{-1}`, and for the Cauchy weight the mean value of a
+Dirichlet polynomial is a bilinear form with kernel `min(m,n)/max(m,n)`. The integral in `x`
+produces the factor `(1 + log mn)^{-3}`, and the resulting form is bounded by a Schur test, with the
+elementary bound of the partial sums of `d_4`.
 -/
 
 @[expose] public section
@@ -31,15 +38,7 @@ private theorem sum_divisorFun_four_le {N : ℕ} {x : ℝ} (hx : 1 ≤ x) (hN : 
   rw [show (3 : ℝ) + 1 = 4 by norm_num, Real.rpow_ofNat] at h
   refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg
     (Finset.Icc_subset_Icc_right (Nat.le_floor hN)) fun n _ _ ↦ ?_) h
-  rw [divisorFun]
-  exact Finset.prod_nonneg fun _ _ ↦ (binomCoeff_pos (by norm_num) _).le
-
-private theorem divisorFun_four_pos (n : ℕ) : 0 < divisorFun 4 n := by
-  rw [divisorFun]
-  exact Finset.prod_pos fun _ _ ↦ binomCoeff_pos (by norm_num) _
-
-private theorem divisorFun_four_nonneg (n : ℕ) : 0 ≤ divisorFun 4 n :=
-  (divisorFun_four_pos n).le
+  exact (divisorFun_pos (by norm_num) _).le
 
 /-- The kernel `(mn)^{-1/2} (min/max) (1 + log mn)^{-3}`. -/
 private noncomputable def olsenKernel (m n : ℕ) : ℝ :=
@@ -58,7 +57,7 @@ private theorem sum_le_of_le {m N : ℕ} (hm : 1 ≤ m) :
     have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn.1.1
     have hnm : (n : ℝ) ≤ m := by exact_mod_cast hn.2
     have hn0 : (0 : ℝ) < n := by linarith
-    refine mul_le_mul_of_nonneg_left ?_ (divisorFun_four_nonneg n)
+    refine mul_le_mul_of_nonneg_left ?_ (divisorFun_pos four_pos n).le
     rw [olsenKernel, min_eq_right hnm, max_eq_left hnm]
     have h2 : (√((m : ℝ) * n))⁻¹ * (n / m) ≤ (m : ℝ)⁻¹ := by
       have hs : (n : ℝ) ≤ √((m : ℝ) * n) := by
@@ -75,7 +74,7 @@ private theorem sum_le_of_le {m N : ℕ} (hm : 1 ≤ m) :
   have h4 : ∑ n ∈ Finset.Icc 1 N with n ≤ m, divisorFun 4 n ≤
       Real.exp 1 * m * (1 + Real.log m) ^ 3 := by
     refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg (t := Finset.Icc 1 m) (fun n hn ↦ ?_)
-      fun n _ _ ↦ divisorFun_four_nonneg n) (sum_divisorFun_four_le hm1 le_rfl)
+      fun n _ _ ↦ (divisorFun_pos four_pos n).le) (sum_divisorFun_four_le hm1 le_rfl)
     rw [Finset.mem_filter, Finset.mem_Icc] at hn
     exact Finset.mem_Icc.2 ⟨hn.1.1, hn.2⟩
   refine (mul_le_mul_of_nonneg_right h4 (by positivity)).trans_eq ?_
@@ -100,7 +99,7 @@ private theorem sum_block_le {m k : ℕ} (hm : 1 ≤ m) (s : Finset ℕ)
     have hmn : (m : ℝ) ≤ n :=
       le_trans (le_mul_of_one_le_left hm0.le (one_le_pow₀ one_le_two)) hyn
     have hn0 : (0 : ℝ) < n := by linarith
-    refine mul_le_mul_of_nonneg_left ?_ (divisorFun_four_nonneg n)
+    refine mul_le_mul_of_nonneg_left ?_ (divisorFun_pos four_pos n).le
     rw [olsenKernel, min_eq_left hmn, max_eq_right hmn]
     have h2 : (√((m : ℝ) * n))⁻¹ * (m / n) = √m * (n * √n)⁻¹ := by
       rw [Real.sqrt_mul hm0.le]
@@ -119,7 +118,8 @@ private theorem sum_block_le {m k : ℕ} (hm : 1 ≤ m) (s : Finset ℕ)
   have h4 : ∑ n ∈ s, divisorFun 4 n ≤ Real.exp 1 * (2 * y) * (1 + Real.log (2 * y)) ^ 3 := by
     refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg
       (t := Finset.Icc 1 (2 ^ (k + 1) * m)) (fun n hn ↦ ?_)
-      fun n _ _ ↦ divisorFun_four_nonneg n) (sum_divisorFun_four_le (by linarith) (le_of_eq ?_))
+      fun n _ _ ↦ (divisorFun_pos four_pos n).le)
+      (sum_divisorFun_four_le (by linarith) (le_of_eq ?_))
     · exact Finset.mem_Icc.2 ⟨Nat.one_le_of_lt (hs n hn).1, (hs n hn).2⟩
     · rw [hy]
       push_cast
@@ -197,7 +197,7 @@ private theorem sum_divisorFun_olsenKernel_le {m N : ℕ} (hm : 1 ≤ m) :
 private theorem sum_sum_olsenKernel_le (N : ℕ) (x : ℕ → ℝ) :
     ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N, x m * x n * olsenKernel m n ≤
       65 * Real.exp 1 * ∑ n ∈ Finset.Icc 1 N, x n ^ 2 / divisorFun 4 n := by
-  have hd : ∀ n, 0 < √(divisorFun 4 n) := fun n ↦ Real.sqrt_pos.2 (divisorFun_four_pos n)
+  have hd : ∀ n, 0 < √(divisorFun 4 n) := fun n ↦ Real.sqrt_pos.2 (divisorFun_pos four_pos n)
   set K : ℕ → ℕ → ℝ := fun m n ↦
     √(divisorFun 4 m) * √(divisorFun 4 n) * olsenKernel m n with hK
   set y : ℕ → ℝ := fun n ↦ x n / √(divisorFun 4 n) with hy
@@ -223,17 +223,17 @@ private theorem sum_sum_olsenKernel_le (N : ℕ) (x : ℕ → ℝ) :
       field_simp
     have e2 : ∀ n, y n ^ 2 = x n ^ 2 / divisorFun 4 n := by
       intro n
-      rw [hy, div_pow, Real.sq_sqrt (divisorFun_four_nonneg n)]
+      rw [hy, div_pow, Real.sq_sqrt (divisorFun_pos four_pos n).le]
     simp only [e1, e2] at h
     rwa [mul_assoc, Real.mul_self_sqrt] at h
-    exact Finset.sum_nonneg fun n _ ↦ div_nonneg (sq_nonneg _) (divisorFun_four_nonneg n)
+    exact Finset.sum_nonneg fun n _ ↦ div_nonneg (sq_nonneg _) (divisorFun_pos four_pos n).le
   · refine le_of_eq_of_le (Finset.sum_congr rfl fun n _ ↦ ?_)
       (sum_divisorFun_olsenKernel_le (N := N) (Finset.mem_Icc.1 hm).1)
     have := (hd m).ne'
     have := (hd n).ne'
     simp only [hK]
     field_simp
-    rw [Real.sq_sqrt (divisorFun_four_nonneg n)]
+    rw [Real.sq_sqrt (divisorFun_pos four_pos n).le]
     ring
 
 /-! ### The integrals -/
@@ -454,97 +454,122 @@ private theorem lintegral_complex_eq (f : ℂ → ℝ≥0∞) (hf : Measurable f
   refine lintegral_congr fun σ ↦ lintegral_congr fun t ↦ ?_
   rw [Complex.measurableEquivRealProd_symm_apply, Complex.mk_eq_add_mul_I]
 
-private theorem lintegral_halfPlane_finset_le (a : ℕ → ℂ) (N : ℕ) :
-    ∫⁻ s, ‖∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-s)‖ₑ ^ 2 ∂halfPlaneMeasure 4 ≤
-      ENNReal.ofReal (3072 * (65 * Real.exp 1) *
-        ∑ n ∈ Finset.Icc 1 N, ‖a n‖ ^ 2 / divisorFun 4 n) := by
-  set S : ℂ → ℂ := fun s ↦ ∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-s) with hS
-  set D : ℂ → ℝ := fun s ↦ (4 - 1) / Real.pi * (s.re - 1 / 2) ^ ((4 : ℝ) - 2) *
-    (4 ^ ((4 : ℝ) - 1) / ‖s + 1 / 2‖ ^ (2 * (4 : ℝ))) with hD
-  have hDm : Measurable D := by
-    rw [hD]
-    fun_prop
-  have hSm : Measurable S := by
-    rw [hS]
+/-- The density of `μ_4` with respect to the area measure. -/
+private noncomputable def halfPlaneDensity (s : ℂ) : ℝ :=
+  (4 - 1) / Real.pi * (s.re - 1 / 2) ^ ((4 : ℝ) - 2) *
+    (4 ^ ((4 : ℝ) - 1) / ‖s + 1 / 2‖ ^ (2 * (4 : ℝ)))
+
+/-- An integral for `μ_4` is estimated line by line. -/
+private theorem lintegral_halfPlaneMeasure_four_le {f : ℂ → ℝ≥0∞} (hf : Measurable f)
+    {g : ℝ → ℝ≥0∞}
+    (h : ∀ x : ℝ, 0 < x → ∫⁻ t : ℝ, ENNReal.ofReal (halfPlaneDensity
+      (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I)) * f (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I) ≤ g x) :
+    ∫⁻ s, f s ∂halfPlaneMeasure 4 ≤ ∫⁻ x in Ioi (0 : ℝ), g x := by
+  have hDm : Measurable halfPlaneDensity := by
+    unfold halfPlaneDensity
     fun_prop
   have hHm : MeasurableSet {s : ℂ | 1 / 2 < s.re} :=
     measurableSet_lt measurable_const Complex.measurable_re
   set F : ℂ → ℝ≥0∞ := {s : ℂ | 1 / 2 < s.re}.indicator fun s ↦
-    ENNReal.ofReal (D s) * ‖S s‖ₑ ^ 2 with hF
-  have hFm : Measurable F := (hDm.ennreal_ofReal.mul (hSm.eNorm.pow_const 2)).indicator hHm
-  have h0 : ∫⁻ s, ‖S s‖ₑ ^ 2 ∂halfPlaneMeasure 4 = ∫⁻ s, F s := by
+    ENNReal.ofReal (halfPlaneDensity s) * f s with hF
+  have hFm : Measurable F := (hDm.ennreal_ofReal.mul hf).indicator hHm
+  have h0 : ∫⁻ s, f s ∂halfPlaneMeasure 4 = ∫⁻ s, F s := by
     rw [hF, lintegral_indicator hHm, halfPlaneMeasure,
-      lintegral_withDensity_eq_lintegral_mul _ hDm.ennreal_ofReal (hSm.eNorm.pow_const 2)]
+      lintegral_withDensity_eq_lintegral_mul _ (by exact hDm.ennreal_ofReal) hf]
     rfl
-  change ∫⁻ s, ‖S s‖ₑ ^ 2 ∂halfPlaneMeasure 4 ≤ _
   rw [h0, lintegral_complex_eq F hFm,
-    ← lintegral_add_right_eq_self (fun σ : ℝ ↦ ∫⁻ t : ℝ, F (σ + t * Complex.I)) (1 / 2)]
-  set b : ℝ → ℕ → ℂ := fun x n ↦ a n * (n : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ)) with hb
-  set B : ℝ → ℕ → ℕ → ℝ := fun x m n ↦
-    ‖b x m‖ * ‖b x n‖ * (min (m : ℝ) n / max (m : ℝ) n) with hB
-  have hinner : ∀ x : ℝ, ∫⁻ t : ℝ, F (((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I) ≤
-      (Ioi (0 : ℝ)).indicator (fun x ↦ ENNReal.ofReal (192 * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) *
-        ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N, B x m n)) x := by
-    intro x
-    have hmem : ∀ t : ℝ, ((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I ∈ {s : ℂ | 1 / 2 < s.re} ↔
-        0 < x := by
-      intro t
-      simp
-    by_cases hx : 0 < x
-    swap
-    · have : ∀ t : ℝ, F (((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I) = 0 := fun t ↦
-        indicator_of_notMem (fun h ↦ hx ((hmem t).1 h)) _
-      simp only [this, lintegral_zero]
-      exact zero_le
-    rw [indicator_of_mem (mem_Ioi.2 hx)]
-    set c : ℝ := 192 / Real.pi * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) with hc
-    have hc0 : 0 ≤ c := by positivity
-    have h1 : ∀ t : ℝ, F (((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I) ≤
+    ← lintegral_add_right_eq_self (fun σ : ℝ ↦ ∫⁻ t : ℝ, F (σ + t * Complex.I)) (1 / 2),
+    ← lintegral_indicator measurableSet_Ioi]
+  refine lintegral_mono fun x ↦ ?_
+  have hmem : ∀ t : ℝ, ((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I ∈ {s : ℂ | 1 / 2 < s.re} ↔
+      0 < x := by
+    intro t
+    simp
+  by_cases hx : 0 < x
+  swap
+  · have : ∀ t : ℝ, F (((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I) = 0 := fun t ↦
+      indicator_of_notMem (fun h ↦ hx ((hmem t).1 h)) _
+    simp only [this, lintegral_zero]
+    exact zero_le
+  rw [indicator_of_mem (mem_Ioi.2 hx)]
+  refine le_of_eq_of_le (lintegral_congr fun t ↦ ?_) (h x hx)
+  rw [hF, indicator_of_mem ((hmem t).2 hx), add_comm x]
+
+/-- The integral of a finite Dirichlet series on the vertical line `Re s = 1/2 + x`. -/
+private theorem lintegral_line_density_le (a : ℕ → ℂ) (N : ℕ) {x : ℝ} (hx : 0 < x) :
+    ∫⁻ t : ℝ, ENNReal.ofReal (halfPlaneDensity (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I)) *
+        ‖∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-(((1 / 2 + x : ℝ) : ℂ) + t * Complex.I))‖ₑ ^ 2 ≤
+      ENNReal.ofReal (192 * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) *
+        ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N,
+          ‖a m * (m : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ *
+            ‖a n * (n : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ * (min (m : ℝ) n / max (m : ℝ) n)) := by
+  set b : ℕ → ℂ := fun n ↦ a n * (n : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ)) with hb
+  set c : ℝ := 192 / Real.pi * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) with hc
+  have hc0 : 0 ≤ c := by positivity
+  have h1 : ∀ t : ℝ,
+      ENNReal.ofReal (halfPlaneDensity (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I)) *
+        ‖∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-(((1 / 2 + x : ℝ) : ℂ) + t * Complex.I))‖ₑ ^ 2 ≤
         ENNReal.ofReal c * (ENNReal.ofReal ((1 + t ^ 2)⁻¹) *
-          ‖∑ n ∈ Finset.Icc 1 N, b x n * (n : ℂ) ^ (-((t : ℂ) * Complex.I))‖ₑ ^ 2) := by
-      intro t
-      have e : ((x + 1 / 2 : ℝ) : ℂ) + t * Complex.I = ((1 / 2 + x : ℝ) : ℂ) + t * Complex.I := by
-        rw [add_comm x]
-      have e2 : S (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I) =
-          ∑ n ∈ Finset.Icc 1 N, b x n * (n : ℂ) ^ (-((t : ℂ) * Complex.I)) := by
-        refine Finset.sum_congr rfl fun n hn ↦ ?_
-        have hn0 : (n : ℂ) ≠ 0 := by
-          exact_mod_cast (Nat.one_le_iff_ne_zero.1 (Finset.mem_Icc.1 hn).1)
-        rw [hb, neg_add, Complex.cpow_add _ _ hn0, mul_assoc]
-      rw [hF, indicator_of_mem ((hmem t).2 hx), e, e2, ← mul_assoc, ← ENNReal.ofReal_mul hc0]
-      gcongr
-      have hre : (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I).re - 1 / 2 = x := by simp
-      simp only [hD, hre]
-      exact halfPlane_density_le hx
-    refine (lintegral_mono h1).trans ?_
-    rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    refine (mul_le_mul_right (lintegral_line_le N (b x)) _).trans_eq ?_
-    rw [← ENNReal.ofReal_mul hc0, hc]
-    congr 1
-    simp only [hB]
-    field_simp
-  refine (lintegral_mono hinner).trans ?_
-  rw [lintegral_indicator measurableSet_Ioi]
+          ‖∑ n ∈ Finset.Icc 1 N, b n * (n : ℂ) ^ (-((t : ℂ) * Complex.I))‖ₑ ^ 2) := by
+    intro t
+    have e : ∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-(((1 / 2 + x : ℝ) : ℂ) + t * Complex.I)) =
+        ∑ n ∈ Finset.Icc 1 N, b n * (n : ℂ) ^ (-((t : ℂ) * Complex.I)) := by
+      refine Finset.sum_congr rfl fun n hn ↦ ?_
+      have hn0 : (n : ℂ) ≠ 0 := by
+        exact_mod_cast (Nat.one_le_iff_ne_zero.1 (Finset.mem_Icc.1 hn).1)
+      rw [hb, neg_add, Complex.cpow_add _ _ hn0, mul_assoc]
+    rw [e, ← mul_assoc, ← ENNReal.ofReal_mul hc0]
+    gcongr
+    have hre : (((1 / 2 + x : ℝ) : ℂ) + t * Complex.I).re - 1 / 2 = x := by simp
+    simp only [halfPlaneDensity, hre]
+    exact halfPlane_density_le hx
+  refine (lintegral_mono h1).trans ?_
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine (mul_le_mul_right (lintegral_line_le N b) _).trans_eq ?_
+  rw [← ENNReal.ofReal_mul hc0, hc]
+  congr 1
+  simp only [hb]
+  field_simp
+
+private theorem norm_natCast_cpow_half_add {k : ℕ} (hk : 1 ≤ k) (x : ℝ) :
+    ‖(k : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ = (√k)⁻¹ * Real.exp (-(Real.log k * x)) := by
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast hk
+  rw [Complex.norm_natCast_cpow_of_pos hk, Complex.neg_re, Complex.ofReal_re, neg_add,
+    Real.rpow_add hk0, Real.rpow_neg hk0.le, ← Real.sqrt_eq_rpow, Real.rpow_def_of_pos hk0,
+    mul_neg]
+
+/-- The integral in `x` of the bounds on the vertical lines. -/
+private theorem lintegral_Ioi_line_bound_le (a : ℕ → ℂ) (N : ℕ) :
+    ∫⁻ x in Ioi (0 : ℝ), ENNReal.ofReal (192 * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) *
+        ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N,
+          ‖a m * (m : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ *
+            ‖a n * (n : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ * (min (m : ℝ) n / max (m : ℝ) n)) ≤
+      ENNReal.ofReal (3072 * ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N,
+        ‖a m‖ * ‖a n‖ * olsenKernel m n) := by
   set C : ℕ → ℕ → ℝ := fun m n ↦
     ‖a m‖ * ‖a n‖ * ((√((m : ℝ) * n))⁻¹ * (min (m : ℝ) n / max (m : ℝ) n)) with hC
-  have hC0 : ∀ m n, 0 ≤ C m n := fun m n ↦ by
+  have hC0 : ∀ m n, 0 ≤ 192 * C m n := fun m n ↦ by
     rw [hC]
     positivity
   set g : ℕ → ℕ → ℝ → ℝ := fun m n x ↦
     x ^ 2 * (1 + x) ^ (-6 : ℝ) * Real.exp (-(Real.log ((m : ℝ) * n) * x)) with hg
+  have hgm : ∀ m n, Measurable fun x ↦ ENNReal.ofReal (g m n x) := fun m n ↦ by
+    rw [hg]
+    fun_prop
   have hterm : ∀ x : ℝ, 0 < x → ENNReal.ofReal (192 * (x ^ 2 * (1 + x) ^ (-6 : ℝ)) *
-        ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N, B x m n) =
+        ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N,
+          ‖a m * (m : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ *
+            ‖a n * (n : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ * (min (m : ℝ) n / max (m : ℝ) n)) =
       ∑ m ∈ Finset.Icc 1 N, ∑ n ∈ Finset.Icc 1 N,
         ENNReal.ofReal (192 * C m n) * ENNReal.ofReal (g m n x) := by
     intro x hx
     have hg0 : ∀ m n, 0 ≤ g m n x := fun m n ↦ by
       rw [hg]
       positivity
-    simp only [← ENNReal.ofReal_mul (mul_nonneg (by norm_num : (0 : ℝ) ≤ 192) (hC0 _ _))]
-    simp only [← ENNReal.ofReal_sum_of_nonneg fun n _ ↦
-      mul_nonneg (mul_nonneg (by norm_num : (0 : ℝ) ≤ 192) (hC0 _ n)) (hg0 _ n)]
+    simp only [← ENNReal.ofReal_mul (hC0 _ _)]
+    simp only [← ENNReal.ofReal_sum_of_nonneg fun n _ ↦ mul_nonneg (hC0 _ n) (hg0 _ n)]
     rw [← ENNReal.ofReal_sum_of_nonneg fun m _ ↦ Finset.sum_nonneg fun n _ ↦
-      mul_nonneg (mul_nonneg (by norm_num : (0 : ℝ) ≤ 192) (hC0 m n)) (hg0 m n)]
+      mul_nonneg (hC0 m n) (hg0 m n)]
     congr 1
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun m hm ↦ ?_
@@ -552,53 +577,58 @@ private theorem lintegral_halfPlane_finset_le (a : ℕ → ℂ) (N : ℕ) :
     refine Finset.sum_congr rfl fun n hn ↦ ?_
     have hm0 : (0 : ℝ) < m := by exact_mod_cast (Finset.mem_Icc.1 hm).1
     have hn0 : (0 : ℝ) < n := by exact_mod_cast (Finset.mem_Icc.1 hn).1
-    have hpow : ∀ k : ℕ, 1 ≤ k → ‖(k : ℂ) ^ (-((1 / 2 + x : ℝ) : ℂ))‖ =
-        (√k)⁻¹ * Real.exp (-(Real.log k * x)) := by
-      intro k hk
-      have hk0 : (0 : ℝ) < k := by exact_mod_cast hk
-      rw [Complex.norm_natCast_cpow_of_pos hk, Complex.neg_re, Complex.ofReal_re, neg_add,
-        Real.rpow_add hk0, Real.rpow_neg hk0.le, ← Real.sqrt_eq_rpow, Real.rpow_def_of_pos hk0,
-        mul_neg]
-    simp only [hB, hC, hg, hb, norm_mul]
-    rw [hpow m (Finset.mem_Icc.1 hm).1, hpow n (Finset.mem_Icc.1 hn).1, Real.sqrt_mul hm0.le,
+    simp only [hC, hg, norm_mul]
+    rw [norm_natCast_cpow_half_add (Finset.mem_Icc.1 hm).1,
+      norm_natCast_cpow_half_add (Finset.mem_Icc.1 hn).1, Real.sqrt_mul hm0.le,
       Real.log_mul hm0.ne' hn0.ne', mul_inv, add_mul, neg_add, Real.exp_add]
     ring
-  rw [setLIntegral_congr_fun measurableSet_Ioi hterm]
-  have hgm : ∀ m n, Measurable fun x ↦ ENNReal.ofReal (g m n x) := fun m n ↦ by
-    rw [hg]
-    fun_prop
-  rw [lintegral_finsetSum _ fun m _ ↦ Finset.measurable_sum _ fun n _ ↦ (hgm m n).const_mul _]
+  rw [setLIntegral_congr_fun measurableSet_Ioi hterm,
+    lintegral_finsetSum _ fun m _ ↦ Finset.measurable_sum _ fun n _ ↦ (hgm m n).const_mul _]
+  have hmn : ∀ m ∈ Finset.Icc 1 N, ∀ n ∈ Finset.Icc 1 N, (1 : ℝ) ≤ (m : ℝ) * n := by
+    intro m hm n hn
+    exact_mod_cast Nat.mul_le_mul (Finset.mem_Icc.1 hm).1 (Finset.mem_Icc.1 hn).1
   have h2 : ∀ m ∈ Finset.Icc 1 N, ∫⁻ x in Ioi (0 : ℝ), ∑ n ∈ Finset.Icc 1 N,
         ENNReal.ofReal (192 * C m n) * ENNReal.ofReal (g m n x) ≤
       ∑ n ∈ Finset.Icc 1 N, ENNReal.ofReal (3072 * (‖a m‖ * ‖a n‖ * olsenKernel m n)) := by
     intro m hm
     rw [lintegral_finsetSum _ fun n _ ↦ (hgm m n).const_mul _]
     refine Finset.sum_le_sum fun n hn ↦ ?_
-    have hmn : (1 : ℝ) ≤ (m : ℝ) * n := by
-      exact_mod_cast Nat.mul_le_mul (Finset.mem_Icc.1 hm).1 (Finset.mem_Icc.1 hn).1
     rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    refine (mul_le_mul_right (lintegral_sq_mul_le (Real.log_nonneg hmn)) _).trans_eq ?_
-    rw [← ENNReal.ofReal_mul (mul_nonneg (by norm_num) (hC0 m n))]
+    refine (mul_le_mul_right (lintegral_sq_mul_le (Real.log_nonneg (hmn m hm n hn))) _).trans_eq ?_
+    rw [← ENNReal.ofReal_mul (hC0 m n)]
     congr 1
     rw [hC, olsenKernel]
     ring
-  refine (Finset.sum_le_sum h2).trans ?_
+  refine (Finset.sum_le_sum h2).trans_eq ?_
   have hK0 : ∀ m ∈ Finset.Icc 1 N, ∀ n ∈ Finset.Icc 1 N,
       0 ≤ 3072 * (‖a m‖ * ‖a n‖ * olsenKernel m n) := by
     intro m hm n hn
-    have : (1 : ℝ) ≤ (m : ℝ) * n := by
-      exact_mod_cast Nat.mul_le_mul (Finset.mem_Icc.1 hm).1 (Finset.mem_Icc.1 hn).1
-    have := Real.log_nonneg this
+    have := Real.log_nonneg (hmn m hm n hn)
     unfold olsenKernel
     positivity
   rw [Finset.sum_congr rfl fun m hm ↦ (ENNReal.ofReal_sum_of_nonneg (hK0 m hm)).symm,
     ← ENNReal.ofReal_sum_of_nonneg fun m hm ↦ Finset.sum_nonneg (hK0 m hm)]
-  refine ENNReal.ofReal_le_ofReal ?_
   simp only [← Finset.mul_sum]
+
+/-- The embedding for finite sums, with a constant independent of the number of terms. -/
+private theorem lintegral_halfPlane_finset_le (a : ℕ → ℂ) (N : ℕ) :
+    ∫⁻ s, ‖∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-s)‖ₑ ^ 2 ∂halfPlaneMeasure 4 ≤
+      ENNReal.ofReal (3072 * (65 * Real.exp 1) *
+        ∑ n ∈ Finset.Icc 1 N, ‖a n‖ ^ 2 / divisorFun 4 n) := by
+  have hSm : Measurable fun s : ℂ ↦ ‖∑ n ∈ Finset.Icc 1 N, a n * (n : ℂ) ^ (-s)‖ₑ ^ 2 := by
+    fun_prop
+  refine (lintegral_halfPlaneMeasure_four_le hSm
+    fun x hx ↦ lintegral_line_density_le a N hx).trans ?_
+  refine (lintegral_Ioi_line_bound_le a N).trans (ENNReal.ofReal_le_ofReal ?_)
   rw [mul_assoc]
   exact mul_le_mul_of_nonneg_left (sum_sum_olsenKernel_le N fun n ↦ ‖a n‖) (by norm_num)
 
 /-! ### The embedding -/
+
+private theorem sum_Icc_one_eq_sum_range {M : Type*} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
+    ∑ n ∈ Finset.Icc 1 N, f n = ∑ n ∈ Finset.range N, f (n + 1) := by
+  rw [← Finset.Ico_add_one_right_eq_Icc, Finset.sum_Ico_eq_sum_range, Nat.add_sub_cancel]
+  simp only [add_comm 1]
 
 private theorem summable_norm_term {a : ℕ → ℂ}
     (ha : Summable fun n ↦ ‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1)) {s : ℂ} (hs : 1 / 2 < s.re) :
@@ -606,7 +636,7 @@ private theorem summable_norm_term {a : ℕ → ℂ}
   have hd := (hasSum_divisorFun (α := 4) (by norm_num) (s := 2 * s.re) (by linarith)).summable
   refine Summable.of_norm_bounded ((ha.add hd).div_const 2) fun n ↦ ?_
   rw [norm_mul, Complex.norm_natCast_cpow_of_pos n.succ_pos, Complex.neg_re]
-  have h0 := divisorFun_four_pos (n + 1)
+  have h0 := divisorFun_pos four_pos (n + 1)
   have hn0 : (0 : ℝ) < ((n + 1 : ℕ) : ℝ) := by positivity
   set u : ℝ := ‖a (n + 1)‖ / √(divisorFun 4 (n + 1)) with hu
   set v : ℝ := √(divisorFun 4 (n + 1)) * ((n + 1 : ℕ) : ℝ) ^ (-s.re) with hv
@@ -622,8 +652,8 @@ private theorem summable_norm_term {a : ℕ → ℂ}
   rw [e1, e2, e3]
   linarith [two_mul_le_add_sq u v]
 
-/-- Olsen's embedding of the Bergman space of Dirichlet series in the half-plane. -/
-theorem lintegral_halfPlane_le_aux :
+/-- The embedding of Olsen used in Theorem 10, with an elementary proof. -/
+theorem lintegral_halfPlane_le :
     ∃ C : ℝ≥0, ∀ a : ℕ → ℂ, ∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
         ∂halfPlaneMeasure 4 ≤
       C * ∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1)) := by
@@ -637,11 +667,11 @@ theorem lintegral_halfPlane_le_aux :
   have hterm : ∀ n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1)) =
       ENNReal.ofReal (‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1)) := by
     intro n
-    rw [ENNReal.ofReal_div_of_pos (divisorFun_four_pos _), ENNReal.ofReal_pow (norm_nonneg _),
+    rw [ENNReal.ofReal_div_of_pos (divisorFun_pos four_pos _), ENNReal.ofReal_pow (norm_nonneg _),
       ofReal_norm]
   simp only [hterm]
   have hnn : ∀ n : ℕ, 0 ≤ ‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1) := fun n ↦
-    div_nonneg (sq_nonneg _) (divisorFun_four_nonneg _)
+    div_nonneg (sq_nonneg _) (divisorFun_pos four_pos _).le
   by_cases ha : Summable fun n ↦ ‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1)
   swap
   · have htop : ∑' n : ℕ, ENNReal.ofReal (‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1)) = ∞ := by
@@ -661,13 +691,8 @@ theorem lintegral_halfPlane_le_aux :
       (withDensity_absolutelyContinuous _ _).ae_le (ae_restrict_mem hHm)
     filter_upwards [hae] with s hs
     have h1 := (summable_norm_term ha hs).hasSum.tendsto_sum_nat
-    have h2 : ∀ N, ∑ n ∈ Finset.range N, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s) = S N s := by
-      intro N
-      induction N with
-      | zero => simp [hS]
-      | succ N ih =>
-        rw [Finset.sum_range_succ, ih]
-        exact (Finset.sum_Icc_succ_top (Nat.le_add_left 1 N) _).symm
+    have h2 : ∀ N, ∑ n ∈ Finset.range N, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s) = S N s :=
+      fun N ↦ (sum_Icc_one_eq_sum_range (fun n ↦ a n * (n : ℂ) ^ (-s)) N).symm
     simp only [h2] at h1
     exact (((ENNReal.continuous_pow 2).tendsto _).comp h1.eNorm).liminf_eq.symm
   rw [lintegral_congr_ae hlim]
@@ -680,12 +705,8 @@ theorem lintegral_halfPlane_le_aux :
   refine (lintegral_halfPlane_finset_le a N).trans (ENNReal.ofReal_le_ofReal ?_)
   refine mul_le_mul_of_nonneg_left ?_ (zero_le_one.trans hC1)
   have h3 : ∑ n ∈ Finset.Icc 1 N, ‖a n‖ ^ 2 / divisorFun 4 n =
-      ∑ n ∈ Finset.range N, ‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1) := by
-    induction N with
-    | zero => simp
-    | succ N ih =>
-      rw [Finset.sum_range_succ, ← ih]
-      exact Finset.sum_Icc_succ_top (Nat.le_add_left 1 N) _
+      ∑ n ∈ Finset.range N, ‖a (n + 1)‖ ^ 2 / divisorFun 4 (n + 1) :=
+    sum_Icc_one_eq_sum_range (fun n ↦ ‖a n‖ ^ 2 / divisorFun 4 n) N
   rw [h3]
   exact ha.sum_le_tsum _ fun n _ ↦ hnn n
 

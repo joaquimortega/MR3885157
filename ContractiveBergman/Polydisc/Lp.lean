@@ -9,6 +9,10 @@ public import Mathlib
 
 /-!
 # `L^p` facts for all `0 < p < ∞`
+
+The Bergman spaces `A^p_α(𝔻^ι)` are used for all `0 < p < ∞`, also below `p = 1`, where `‖·‖_p` is
+not a norm. This file gives one triangle inequality valid for every `p`, for `‖·‖_p ^ min p 1`, and
+the completeness of `L^p` (Borel-Cantelli and Fatou; Mathlib has it for `p ≥ 1`).
 -/
 
 @[expose] public section
@@ -53,6 +57,7 @@ theorem tendsto_zero_of_rpow_le {Y : Type*} {l : Filter Y} {q : ℝ} (hq : 0 < q
   have := ENNReal.rpow_le_rpow hy (inv_pos.2 hq).le
   rwa [ENNReal.rpow_rpow_inv hq.ne'] at this
 
+/-- A positive power of a family which tends to `0` tends to `0`. -/
 theorem tendsto_rpow_zero {Y : Type*} {l : Filter Y} {q : ℝ} (hq : 0 < q) {u : Y → ℝ≥0∞}
     (hu : Tendsto u l (𝓝 0)) : Tendsto (fun y ↦ u y ^ q) l (𝓝 0) := by
   have := hu.ennrpow_const q

@@ -10,6 +10,12 @@ public import ContractiveBergman.Defs
 
 /-!
 # The Cayley change of variables
+
+The conformal map `𝒯(z) = 1/2 + (1 - z)/(1 + z)` carries the disc onto the half-plane
+`ℂ_{1/2} = {Re s > 1/2}`, and the measure `m_α` onto the measure of the norm of `A^p_{α,i}(ℂ_{1/2})`
+(Section 4 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities for Bergman
+spaces and multiplicative Hankel forms*). The proof is the change of variables formula, with
+`|𝒯'(z)|² = 4/|1 + z|⁴`, `Re 𝒯(z) - 1/2 = (1 - |z|²)/|1 + z|²` and `𝒯(z) + 1/2 = 2/(1 + z)`.
 -/
 
 @[expose] public section
@@ -62,8 +68,7 @@ private theorem image_cayley_ball : cayley '' ball (0 : ℂ) 1 = {s | 1 / 2 < s.
     rw [mem_ofPred_eq] at hs
     have hs0 : s + 1 / 2 ≠ 0 := by
       intro h
-      have := congrArg Complex.re h
-      simp at this
+      have h1 : s.re + 1 / 2 = 0 := by simpa using congrArg Complex.re h
       linarith
     obtain ⟨u, hu⟩ : ∃ u, u = s + 1 / 2 := ⟨_, rfl⟩
     have hs' : s = u - 1 / 2 := by rw [hu, add_sub_cancel_right]
@@ -73,7 +78,7 @@ private theorem image_cayley_ball : cayley '' ball (0 : ℂ) 1 = {s | 1 / 2 < s.
       refine lt_of_pow_lt_pow_left₀ 2 (norm_nonneg _) ?_
       have hre : u.re = s.re + 1 / 2 := by rw [hu]; simp
       rw [Complex.sq_norm, Complex.sq_norm, Complex.normSq_apply, Complex.normSq_apply]
-      simp
+      simp only [Complex.sub_re, Complex.sub_im, Complex.re_ofNat, Complex.im_ofNat]
       nlinarith
     · have h1 : 1 + (2 - u) / u = 2 / u := by
         field_simp
@@ -95,8 +100,17 @@ private theorem measurable_cayley : Measurable cayley := by
   unfold cayley
   fun_prop
 
-/-- The image of `m_α` under the Cayley map. -/
-theorem map_cayley_discMeasure_aux (α : ℝ) :
+/-- The determinant of the multiplication by `c`, as a real linear map of `ℂ`, is `‖c‖²`. -/
+private theorem det_restrictScalars_toSpanSingleton (c : ℂ) :
+    ((ContinuousLinearMap.toSpanSingleton ℂ c).restrictScalars ℝ).det = ‖c‖ ^ 2 := by
+  have h : ((ContinuousLinearMap.toSpanSingleton ℂ c).restrictScalars ℝ : ℂ →ₗ[ℝ] ℂ) =
+      (LinearMap.toSpanSingleton ℂ ℂ c).restrictScalars ℝ := rfl
+  rw [ContinuousLinearMap.det, h, LinearMap.det_restrictScalars, LinearMap.det_ring,
+    LinearMap.toSpanSingleton_apply, one_smul, Algebra.norm_complex_apply, Complex.sq_norm]
+
+/-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
+`𝒯`. -/
+theorem map_cayley_discMeasure (α : ℝ) :
     (discMeasure α).map cayley = halfPlaneMeasure α := by
   ext t ht
   have hpre := measurable_cayley ht
@@ -116,19 +130,8 @@ theorem map_cayley_discMeasure_aux (α : ℝ) :
     have := mem_ball_zero_iff.1 hz.2
     nlinarith [norm_nonneg z]
   have hn : 0 < ‖1 + z‖ := norm_pos_iff.2 hz0
-  have hdet : ∀ c : ℂ, ((ContinuousLinearMap.toSpanSingleton ℂ c).restrictScalars ℝ).det =
-      ‖c‖ ^ 2 := by
-    intro c
-    have h : ((ContinuousLinearMap.toSpanSingleton ℂ c).restrictScalars ℝ :
-        ℂ →ₗ[ℝ] ℂ) = (LinearMap.toSpanSingleton ℂ ℂ c).restrictScalars ℝ := rfl
-    rw [ContinuousLinearMap.det, h, LinearMap.det_restrictScalars, Complex.sq_norm,
-      ← Algebra.norm_complex_apply]
-    congr 1
-    have h2 : LinearMap.toSpanSingleton ℂ ℂ c = c • LinearMap.id := by
-      ext
-      simp
-    rw [h2, LinearMap.det_smul, LinearMap.det_id, Module.finrank_self, pow_one, mul_one]
-  rw [hdet, abs_of_nonneg (by positivity), ← ENNReal.ofReal_mul (by positivity),
+  rw [det_restrictScalars_toSpanSingleton, abs_of_nonneg (by positivity),
+    ← ENNReal.ofReal_mul (by positivity),
     cayley_add_half hz0, cayley_re_sub_half z]
   congr 1
   have e1 : ‖-2 / (1 + z) ^ 2‖ = 2 / ‖1 + z‖ ^ 2 := by

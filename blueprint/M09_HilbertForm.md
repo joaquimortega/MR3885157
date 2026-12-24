@@ -19,4 +19,6 @@
 * Files: `HilbertForm/Basic` (the matrix of the form, blocks), `HilbertForm/Bounded` (boundedness, Theorem 16), `HilbertForm/NonCompact`.
 * Schur test: `log mn ≥ (X+Y)/4` for `mn ≥ 2`; the sum of `min(2^j/X, X/2^j)` over `j` is at most `4`.
 * Theorem 16 is proved with the exponent `min p (3/2)`.
-* Non-compactness: the lower bound of `S_k` subtracts the sum up to `exp(8^k - 1)` from the sum up to `exp(8^{k+1} - 2)`, so the boundary point `1 + log n = 8^{k+1}` of (H1) does not occur. The sparseness `t` of the subsequence `F_j = f_{tj}` is obtained from a limit, not computed. `f_k` is normalised as in the text, `h_{kk} ≥ 81/256`, constant `c = (81/512)/(64e)`.
+* Non-compactness: the lower bound of `S_k` subtracts the sum up to `exp(8^k - 1)` from the sum up to `exp(8^{k+1} - 2)`, so the boundary point `1 + log n = 8^{k+1}` does not occur. The sparseness `t` of the subsequence `F_j = f_{tj}` is obtained from a limit, not computed. `f_k` is normalised as in the text, `h_{kk} ≥ 81/256`, constant `c = (81/512)/(64e)`.
+* Boundedness and Theorem 16 are proved in `HilbertForm/Bounded`, non-compactness in
+  `HilbertForm/NonCompact`, under the names of the theorems.

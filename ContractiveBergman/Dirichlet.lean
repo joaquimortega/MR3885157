@@ -15,6 +15,18 @@ public import ContractiveBergman.Dirichlet.Sharp
 
 /-!
 # Bergman spaces of Dirichlet series: Theorems 10, 11 and 12
+
+Section 4 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities for Bergman
+spaces and multiplicative Hankel forms*. `IsBohrLift p a F` says that `F` is the function of
+`A^p(𝔻^∞)` with coefficients `a (∏ p^{κ_p})`, that is, the Bohr lift of `∑ a_n n^{-s}`. All the
+statements on Dirichlet series are obtained from those on the polydisc by this dictionary.
+
+* The pointwise estimate (21) is the estimate at the point `(p^{-s})_p`, with `ζ(2 Re s)` as the
+  Euler product. Its sharpness is proved in `ContractiveBergman.Dirichlet.Sharp`.
+* Theorem 10 is Lemma 8 and Olsen's embedding (`ContractiveBergman.Dirichlet.Olsen`); the change of
+  variables to the half-plane is in `ContractiveBergman.Dirichlet.Cayley`.
+* Theorem 11 is Lemma 9 for the dilation with `r_p = p^{-ε}`.
+* Theorem 12 is the inclusion `A^p ⊂ A^2_{4/p}` and the norm (17).
 -/
 
 @[expose] public section
@@ -41,13 +53,8 @@ theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (
         ENNReal.ofReal ((∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) *
           polyNorm 2 p F := by
   have hσ : 0 < s.re := lt_trans (by norm_num) hs
-  have hz : ∀ q : Nat.Primes, ‖bohrPoint s q‖ = (q : ℝ) ^ (-s.re) := fun q ↦ by
-    rw [bohrPoint, Complex.norm_natCast_cpow_of_pos q.prop.pos, Complex.neg_re]
-  have hlt : ∀ q : Nat.Primes, ‖bohrPoint s q‖ < 1 := fun q ↦ by
-    rw [hz]
-    exact Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast q.prop.one_lt) (neg_neg_of_pos hσ)
   have hsq : ∀ q : Nat.Primes, ‖bohrPoint s q‖ ^ 2 = (q : ℝ) ^ (-(2 * s.re)) := fun q ↦ by
-    rw [hz, ← Real.rpow_mul_natCast (Nat.cast_nonneg _)]
+    rw [norm_bohrPoint, ← Real.rpow_mul_natCast (Nat.cast_nonneg _)]
     congr 1
     push_cast
     ring
@@ -58,24 +65,12 @@ theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (
       ∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re)) := by
     simp only [hsq]
     exact (hasProd_primes_rpow (by linarith)).tprod_eq
-  obtain ⟨hsum, hle⟩ := IsPowerSeries.summable (by norm_num : (1 : ℝ) ≤ 2) hp h hlt hz2
+  obtain ⟨hsum, hle⟩ := IsPowerSeries.summable (by norm_num : (1 : ℝ) ≤ 2) hp h
+    (norm_bohrPoint_lt_one hσ) hz2
   simp only [monomialFun_bohrPoint] at hsum hle
   rw [summable_comp_primeProd fun n ↦ a n * (n : ℂ) ^ (-s)] at hsum
   rw [tsum_comp_primeProd fun n ↦ a n * (n : ℂ) ^ (-s), hprod] at hle
   exact ⟨hsum, hle⟩
-
-/-- The constant in the pointwise estimate (21) is the best possible at every point. -/
-theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.re) {c : ℝ}
-    (hc : c < (∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) :
-    ∃ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F ∧ polyNorm 2 p F ≤ 1 ∧
-      ENNReal.ofReal c < ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ :=
-  exists_isBohrLift_lt_enorm_tsum_aux hp hs hc
-
-/-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
-`𝒯`. -/
-theorem map_cayley_discMeasure (α : ℝ) :
-    (discMeasure α).map cayley = halfPlaneMeasure α :=
-  map_cayley_discMeasure_aux α
 
 /-- **Theorem 10**, inequality (22). -/
 theorem theorem10_coeff (h : IsBohrLift 1 a F) :
@@ -88,13 +83,6 @@ theorem theorem10_coeff (h : IsBohrLift 1 a F) :
   rw [← h2, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
   norm_num
   exact hle
-
-/-- The embedding of Olsen used in Theorem 10, with an elementary proof. -/
-theorem lintegral_halfPlane_le :
-    ∃ C : ℝ≥0, ∀ a : ℕ → ℂ, ∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
-        ∂halfPlaneMeasure 4 ≤
-      C * ∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1)) :=
-  lintegral_halfPlane_le_aux
 
 /-- **Theorem 10**, the inequality in the half-plane. -/
 theorem theorem10_halfPlane :

@@ -12,6 +12,12 @@ public import ContractiveBergman.Dirichlet.Basic
 
 /-!
 # The Hilbert type form: the matrix of the form, and dyadic blocks
+
+Common part of the proofs of Theorems 13 and 16 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt,
+*Contractive inequalities for Bergman spaces and multiplicative Hankel forms*: the matrix of the
+form `H_φ(fg)` in the basis of the monomials; its entries for the symbol `hilbertSymbol`, which are
+`k(mn)` with `k(n) = 1/(√n log² n)`; and the decomposition of a sum over the integers into the
+blocks `2^j ≤ 1 + log n < 2^{j+1}`.
 -/
 
 @[expose] public section
@@ -39,12 +45,14 @@ theorem symbolPairing_eq_sum (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (P : MvPo
 noncomputable def symbolPairingₗ (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : MvPolynomial ι ℂ →ₗ[ℂ] ℂ :=
   (MvPolynomial.basisMonomials ι ℂ).constr ℂ fun κ ↦ ρ κ / multiCoeff α κ
 
+/-- The value of `symbolPairingₗ` on a monomial. -/
 theorem symbolPairingₗ_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (κ : ι →₀ ℕ) (c : ℂ) :
     symbolPairingₗ α ρ (MvPolynomial.monomial κ c) = c * (ρ κ / multiCoeff α κ) := by
   have h : MvPolynomial.monomial κ c = c • MvPolynomial.basisMonomials ι ℂ κ := by
     rw [MvPolynomial.coe_basisMonomials, MvPolynomial.smul_monomial, smul_eq_mul, mul_one]
   rw [h, map_smul, symbolPairingₗ, Module.Basis.constr_basis, smul_eq_mul]
 
+/-- `symbolPairingₗ` is the pairing with the symbol. -/
 theorem symbolPairingₗ_apply (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (P : MvPolynomial ι ℂ) :
     symbolPairingₗ α ρ P = symbolPairing α ρ P := by
   conv_lhs => rw [P.as_sum]
@@ -65,17 +73,10 @@ theorem sum_norm_coeff_sq_div_le {α : ℝ} (hα : 1 ≤ α) (P : MvPolynomial �
     (hP : polyNorm α 2 (polyFun P) ≤ 1) (s : Finset (ι →₀ ℕ)) :
     ∑ κ ∈ s, ‖P.coeff κ‖ ^ 2 / multiCoeff α κ ≤ 1 := by
   classical
-  have hc : ∀ κ : ι →₀ ℕ, 0 < multiCoeff α κ := fun κ ↦
-    Finset.prod_pos fun _ _ ↦ binomCoeff_pos (by linarith) _
+  have hc : ∀ κ : ι →₀ ℕ, 0 < multiCoeff α κ := multiCoeff_pos (one_pos.trans_le hα)
   have h1 : ∑ κ ∈ P.support, ‖P.coeff κ‖ ^ 2 / multiCoeff α κ ≤ 1 := by
     have h := pow_le_one₀ (n := 2) zero_le hP
-    rw [polyNorm_two_sq_polyFun hα] at h
-    have e : ∀ κ, ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff α κ) =
-        ENNReal.ofReal (‖P.coeff κ‖ ^ 2 / multiCoeff α κ) := fun κ ↦ by
-      rw [ENNReal.ofReal_div_of_pos (hc κ), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    simp only [e] at h
-    rwa [← ENNReal.ofReal_sum_of_nonneg fun κ _ ↦ div_nonneg (sq_nonneg _) (hc κ).le,
-      ENNReal.ofReal_le_one] at h
+    rwa [polyNorm_two_sq_polyFun_ofReal hα, ENNReal.ofReal_le_one] at h
   refine le_trans ?_ h1
   rw [← Finset.sum_filter_of_ne (s := s) (p := fun κ ↦ κ ∈ P.support)]
   · exact Finset.sum_le_sum_of_subset_of_nonneg (fun κ hκ ↦ (Finset.mem_filter.1 hκ).2)
@@ -88,11 +89,14 @@ end Pairing
 
 /-! ### The symbol of the Hilbert type form -/
 
+/-- `κ ↦ primeProd κ` turns sums into products. -/
 theorem primeProd_add (κ l : Nat.Primes →₀ ℕ) : primeProd (κ + l) = primeProd κ * primeProd l :=
   Finsupp.prod_add_index' (fun _ ↦ pow_zero _) fun _ ↦ pow_add _
 
+/-- `primeProd 0 = 1`. -/
 theorem primeProd_zero : primeProd 0 = 1 := Finsupp.prod_zero_index
 
+/-- `c_2(κ)` is the number of divisors of `primeProd κ`. -/
 theorem multiCoeff_two_eq_card (κ : Nat.Primes →₀ ℕ) :
     multiCoeff 2 κ = (primeProd κ).divisors.card := by
   rw [← divisorFun_primeProd, divisorFun_two (primeProd_ne_zero κ)]
@@ -100,10 +104,12 @@ theorem multiCoeff_two_eq_card (κ : Nat.Primes →₀ ℕ) :
 /-- The entries `k(n) = 1 / (√n log² n)` of the form, `n = mn'`. -/
 noncomputable def hilbertKernel (n : ℕ) : ℝ := (√n * Real.log n ^ 2)⁻¹
 
+/-- The entries of the form are nonnegative. -/
 theorem hilbertKernel_nonneg (n : ℕ) : 0 ≤ hilbertKernel n := by
   unfold hilbertKernel
   positivity
 
+/-- The coefficient of the symbol divided by the weight is the entry `k(n)`. -/
 theorem hilbertSymbol_div (κ : Nat.Primes →₀ ℕ) :
     hilbertSymbol κ / (multiCoeff 2 κ : ℂ) = (hilbertKernel (primeProd κ) : ℂ) := by
   have h : ((primeProd κ).divisors.card : ℝ) ≠ 0 :=

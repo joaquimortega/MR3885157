@@ -10,6 +10,12 @@ public import ContractiveBergman.DivisorFun
 
 /-!
 # Reindexing Dirichlet series by the exponents of the primes
+
+The dictionary between Dirichlet series and power series on the infinite polydisc (the Bohr lift) of
+Section 4 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities for Bergman
+spaces and multiplicative Hankel forms*. The map `κ ↦ primeProd κ = ∏ p^{κ_p}` is a bijection of the
+exponents onto the positive integers (`bijOn_primeProd`), and the monomial `z^κ` takes at the point
+`(p^{-s})_p` the value `(primeProd κ)^{-s}`. The Euler product of `ζ` is also here.
 -/
 
 @[expose] public section
@@ -33,6 +39,7 @@ noncomputable def primeProdEquiv : (Nat.Primes →₀ ℕ) ≃ ℕ :=
     · obtain ⟨κ, -, hκ⟩ := bijOn_primeProd.surjOn (Nat.add_one_ne_zero n)
       exact ⟨κ, by simp [hκ]⟩
 
+/-- `primeProdEquiv κ` is `primeProd κ - 1`. -/
 theorem primeProdEquiv_add_one (κ : Nat.Primes →₀ ℕ) : primeProdEquiv κ + 1 = primeProd κ :=
   Nat.succ_pred_eq_of_ne_zero (primeProd_ne_zero κ)
 
@@ -70,6 +77,15 @@ theorem prod_cpow_primeProd (s : ℂ) (κ : Nat.Primes →₀ ℕ) :
 theorem monomialFun_bohrPoint (κ : Nat.Primes →₀ ℕ) (s : ℂ) :
     monomialFun κ (bohrPoint s) = (primeProd κ : ℂ) ^ (-s) :=
   prod_cpow_primeProd s κ
+
+/-- The modulus of the coordinates of the point `(p^{-s})_p`. -/
+theorem norm_bohrPoint (s : ℂ) (q : Nat.Primes) : ‖bohrPoint s q‖ = (q : ℝ) ^ (-s.re) := by
+  rw [bohrPoint, Complex.norm_natCast_cpow_of_pos q.prop.pos, Complex.neg_re]
+
+/-- The point `(p^{-s})_p` is in the polydisc when `Re s > 0`. -/
+theorem norm_bohrPoint_lt_one {s : ℂ} (hs : 0 < s.re) (q : Nat.Primes) : ‖bohrPoint s q‖ < 1 := by
+  rw [norm_bohrPoint]
+  exact Real.rpow_lt_one_of_one_lt_of_neg (by exact_mod_cast q.prop.one_lt) (neg_neg_of_pos hs)
 
 /-- The Euler product of `ζ(r)`, `r > 1`, as a sum over the positive integers. -/
 theorem hasProd_primes_rpow {r : ℝ} (hr : 1 < r) :

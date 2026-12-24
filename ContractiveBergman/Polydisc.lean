@@ -16,8 +16,19 @@ public import ContractiveBergman.Polydisc.Lp
 /-!
 # Bergman spaces of the infinite polydisc
 
-The polynomial estimates are in `ContractiveBergman.Polydisc.Basic`; this file has the functions of
-`A^p_α(𝔻^ι)` and their power series, and Lemmas 8 and 9.
+Sections 2 and 3 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities for
+Bergman spaces and multiplicative Hankel forms*: the functions of `A^p_α(𝔻^ι)` and their power
+series, and Lemmas 8 and 9. The estimates for polynomials are in `ContractiveBergman.Polydisc.Basic`
+and the facts on `L^p`, `p < 1`, in `ContractiveBergman.Polydisc.Lp`.
+
+* `A^p_α(𝔻^ι)` is the closure of the polynomials. Since the coefficients are bounded by the norm, a
+  function of the space has a unique power series; `IsPowerSeries α p F a` says that polynomials
+  converge to `F` in norm and their coefficients to `a`.
+* The coefficients determine the function: a Cauchy sequence of polynomials whose coefficients tend
+  to `0` tends to `0` in norm, which is proved with dilations in finitely many variables.
+* The power series converges absolutely in `𝔻^ι ∩ ℓ²` and satisfies the pointwise estimate (15),
+  obtained from the tensorization of the one-variable estimate.
+* `H^p` is the limit of `A^p_α` as `α → 1⁺`, on polynomials (dominated convergence).
 -/
 
 @[expose] public section
@@ -35,12 +46,6 @@ theorem exists_dilate_polyFun (r : ι → ℝ) (P : MvPolynomial ι ℂ) :
       ∀ κ, Q.coeff κ = P.coeff κ * κ.prod fun i k ↦ (r i : ℂ) ^ k := 
   ⟨dilateLin r P, (polyFun_dilateLin r P).symm, coeff_dilateLin r P⟩
 
-/-- The norm (17) of a polynomial. -/
-theorem polyNorm_two_sq_polyFun (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
-    polyNorm α 2 (polyFun P) ^ 2 =
-      ∑ κ ∈ P.support, ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff α κ) :=
-  polyNorm_two_sq_eq_sum hα P
-
 /-- The coefficients of a polynomial are bounded by its norm. -/
 theorem exists_enorm_coeff_le (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) :
     ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ, ‖P.coeff κ‖ₑ ≤ C * polyNorm α p (polyFun P) := 
@@ -50,123 +55,116 @@ theorem exists_enorm_coeff_le (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ)
 theorem polyNorm_polyFun_lt_top (α p : ℝ) (P : MvPolynomial ι ℂ) :
     polyNorm α p (polyFun P) < ∞ := (polyNorm_polyFun_ne_top α p P).lt_top
 
-/-- Dilations with factors in `[0, 1]` are contractions of `A^p_α(𝔻^ι)`. -/
-theorem polyNorm_dilate_le (hα : 1 ≤ α) (hp : 0 < p) {r : ι → ℝ} (hr : ∀ i, r i ∈ Icc (0 : ℝ) 1)
-    (P : MvPolynomial ι ℂ) : polyNorm α p (dilate r (polyFun P)) ≤ polyNorm α p (polyFun P) :=
-  polyNorm_dilate_polyFun_le hα hp hr P
+/-! ### The limit `α → 1⁺` -/
 
-/-- The inclusions of Section 2 on the polydisc. -/
-theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
-    (h : q / β ≤ p / α) (P : MvPolynomial ι ℂ) :
-    polyNorm β q (polyFun P) ≤ polyNorm α p (polyFun P) := polyNorm_polyFun_mono hp hpq hα hβ h P
+private instance : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
+
+private instance : IsProbabilityMeasure circleMeasure :=
+  bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
+
+/-- The law of the radial and angular variables of the points of the polydisc. -/
+private noncomputable def radialAngular (ι : Type*) : Measure (ι → ℝ × ℂ) :=
+  Measure.infinitePi fun _ ↦ (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure
+
+private instance : IsProbabilityMeasure (radialAngular ι) := by
+  unfold radialAngular
+  infer_instance
+
+/-- The point of the polydisc with radial and angular variables `y`, for the weight `α`. -/
+private noncomputable def polydiscPoint (α : ℝ) (y : ι → ℝ × ℂ) (i : ι) : ℂ :=
+  (√(1 - (y i).1 ^ (1 / (α - 1))) : ℂ) * (y i).2
+
+private theorem measurable_polydiscPoint (α : ℝ) : Measurable (polydiscPoint (ι := ι) α) := by
+  refine Measurable.of_eval fun i ↦ ?_
+  unfold polydiscPoint
+  fun_prop
+
+private theorem polyMeasure_eq_map_polydiscPoint (hα : 1 < α) :
+    polyMeasure ι α = (radialAngular ι).map (polydiscPoint α) := by
+  have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / (α - 1))) : ℂ) * y.2 := by fun_prop
+  rw [polyMeasure, bergmanMeasure_eq_map hα]
+  exact (Measure.infinitePi_map_pi
+    (μ := fun _ : ι ↦ (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure) fun _ ↦ hm).symm
+
+private theorem polyMeasure_one_eq_map :
+    polyMeasure ι 1 = (radialAngular ι).map fun y i ↦ (y i).2 := by
+  have e : bergmanMeasure 1 = ((volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure).map
+      Prod.snd := by
+    rw [bergmanMeasure_one, Measure.map_snd_prod, measure_univ, one_smul]
+  rw [polyMeasure, e, radialAngular, Measure.infinitePi_map_pi
+    (μ := fun _ : ι ↦ (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure) fun _ ↦ measurable_snd]
+
+private theorem ae_radialAngular (s : Finset ι) :
+    ∀ᵐ y ∂radialAngular ι, ∀ i ∈ s, (y i).1 ∈ Ioo (0 : ℝ) 1 ∧ ‖(y i).2‖ ≤ 1 := by
+  rw [eventually_all_finset]
+  intro i _
+  have h := measurePreserving_eval_infinitePi
+    (fun _ : ι ↦ (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure) i
+  refine h.quasiMeasurePreserving.ae (p := fun y ↦ y.1 ∈ Ioo (0 : ℝ) 1 ∧ ‖y.2‖ ≤ 1) ?_
+  have h1 : ∀ᵐ x ∂volume.restrict (Icc (0 : ℝ) 1), x ∈ Ioo (0 : ℝ) 1 := by
+    rw [← Measure.restrict_congr_set Ioo_ae_eq_Icc]
+    exact ae_restrict_mem measurableSet_Ioo
+  filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1, ae_mem_Icc_and_norm_le_one]
+    with y hy1 hy2
+  exact ⟨hy1, hy2.2⟩
+
+/-- The radius `√(1 - x^{1/(α-1)})` tends to `1` as `α → 1⁺`. -/
+private theorem tendsto_sqrt_one_sub_rpow {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
+    Tendsto (fun α : ℝ ↦ √(1 - x ^ (1 / (α - 1)))) (𝓝[>] 1) (𝓝 1) := by
+  have h1 : Tendsto (fun α : ℝ ↦ 1 / (α - 1)) (𝓝[>] 1) atTop := by
+    simp only [one_div]
+    refine tendsto_inv_nhdsGT_zero.comp (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
+    · have : Tendsto (fun α : ℝ ↦ α - 1) (𝓝 1) (𝓝 (1 - 1)) := tendsto_id.sub tendsto_const_nhds
+      rw [sub_self] at this
+      exact this.mono_left nhdsWithin_le_nhds
+    · exact eventually_nhdsWithin_of_forall fun α hα ↦ sub_pos.2 (mem_Ioi.1 hα)
+  have h2 : Tendsto (fun α : ℝ ↦ x ^ (1 / (α - 1))) (𝓝[>] 1) (𝓝 0) :=
+    (tendsto_rpow_atTop_of_base_lt_one x (by linarith [hx.1]) hx.2).comp h1
+  simpa using (tendsto_const_nhds (x := (1 : ℝ)).sub h2).sqrt
+
+/-- The norm of a polynomial computed on a space which maps onto the polydisc. -/
+private theorem polyNorm_eq_lintegral_of_map (hp : 0 < p) (P : MvPolynomial ι ℂ) {X : Type*}
+    [MeasurableSpace X] {ν : Measure X} {f : X → ι → ℂ} (hf : Measurable f)
+    (e : polyMeasure ι α = ν.map f) :
+    polyNorm α p (polyFun P) = (∫⁻ y, ‖polyFun P (f y)‖ₑ ^ p ∂ν) ^ (1 / p) := by
+  rw [polyNorm, eLpNorm_eq_lintegral_rpow_eNorm_toReal (by simpa using hp) ENNReal.ofReal_ne_top
+    (measurable_polyFun P).aestronglyMeasurable, ENNReal.toReal_ofReal hp.le, e,
+    lintegral_map ((measurable_polyFun P).eNorm.pow_const p) hf]
+
+private theorem tendsto_lintegral_polydiscPoint (hp : 0 < p) (P : MvPolynomial ι ℂ) :
+    Tendsto (fun α ↦ ∫⁻ y, ‖polyFun P (polydiscPoint α y)‖ₑ ^ p ∂radialAngular ι) (𝓝[>] 1)
+      (𝓝 (∫⁻ y, ‖polyFun P (fun i ↦ (y i).2)‖ₑ ^ p ∂radialAngular ι)) := by
+  refine tendsto_lintegral_filter_of_dominated_convergence
+    (fun _ ↦ (∑ κ ∈ P.support, ‖P.coeff κ‖ₑ) ^ p)
+    (Eventually.of_forall fun α ↦
+      ((measurable_polyFun P).eNorm.pow_const p).comp (measurable_polydiscPoint α))
+    (Eventually.of_forall fun α ↦ ?_) ?_ ?_
+  · filter_upwards [ae_radialAngular P.vars] with y hy
+    refine ENNReal.rpow_le_rpow (enorm_polyFun_le_sum P fun i hi ↦ ?_) hp.le
+    exact norm_sqrt_one_sub_rpow_mul_le_one (hy i hi).1.1.le _ (hy i hi).2
+  · rw [lintegral_const, measure_univ, mul_one]
+    exact ENNReal.rpow_ne_top_of_nonneg hp.le (ENNReal.sum_ne_top.2 fun _ _ ↦ eNorm_ne_top)
+  · filter_upwards [ae_radialAngular P.vars] with y hy
+    refine (ENNReal.continuous_rpow_const.tendsto _).comp (Tendsto.eNorm ?_)
+    simp only [polyFun_eq_sum, monomialFun, Finsupp.prod]
+    refine tendsto_finsetSum _ fun κ hκ ↦
+      (tendsto_finsetProd _ fun i hi ↦ Tendsto.pow ?_ _).const_mul _
+    have hiv : i ∈ P.vars := (MvPolynomial.mem_vars_iff_mem_support i).2 ⟨κ, hκ, hi⟩
+    have h := ((Complex.continuous_ofReal.tendsto 1).comp
+      (tendsto_sqrt_one_sub_rpow (hy i hiv).1)).mul_const (y i).2
+    rwa [Complex.ofReal_one, one_mul] at h
 
 /-- `H^p` is the limit of `A^p_α` when `α → 1⁺`, on the polynomials. -/
 theorem tendsto_polyNorm_one (hp : 0 < p) (P : MvPolynomial ι ℂ) :
     Tendsto (fun α ↦ polyNorm α p (polyFun P)) (𝓝[>] 1) (𝓝 (polyNorm 1 p (polyFun P))) := by
-  have hcirc : IsProbabilityMeasure circleMeasure := by
-    have e : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-    exact e ▸ isProbabilityMeasure_bergmanMeasure 1
-  have : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
-  set ν : Measure (ℝ × ℂ) := (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure with hν
-  set Ω : Measure (ι → ℝ × ℂ) := Measure.infinitePi fun _ ↦ ν with hΩ
-  set φ : ℝ → (ι → ℝ × ℂ) → ι → ℂ :=
-    fun α y i ↦ (√(1 - (y i).1 ^ (1 / (α - 1))) : ℂ) * (y i).2 with hφ
-  have hφm : ∀ α, Measurable (φ α) := fun α ↦ by
-    refine Measurable.of_eval fun i ↦ ?_
-    simp only [hφ]
-    fun_prop
-  have hψm : Measurable fun (y : ι → ℝ × ℂ) i ↦ (y i).2 := by fun_prop
-  have hmapα : ∀ α : ℝ, 1 < α → polyMeasure ι α = Ω.map (φ α) := by
-    intro α hα
-    have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / (α - 1))) : ℂ) * y.2 := by fun_prop
-    rw [polyMeasure, bergmanMeasure_eq_map hα, hΩ, hφ,
-      Measure.infinitePi_map_pi (μ := fun _ : ι ↦ ν) fun _ ↦ hm]
-  have hmap1 : polyMeasure ι 1 = Ω.map fun y i ↦ (y i).2 := by
-    have e : bergmanMeasure 1 = ν.map Prod.snd := by
-      have e1 : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-      rw [e1, hν, Measure.map_snd_prod]
-      simp
-    rw [polyMeasure, e, hΩ,
-      Measure.infinitePi_map_pi (μ := fun _ : ι ↦ ν) fun _ ↦ measurable_snd]
-  have hp' : ENNReal.ofReal p ≠ 0 := by simpa using hp
-  have hF : Measurable fun z : ι → ℂ ↦ ‖polyFun P z‖ₑ ^ p :=
-    (measurable_polyFun P).eNorm.pow_const p
-  have hnorm : ∀ (α : ℝ) (f : (ι → ℝ × ℂ) → ι → ℂ), Measurable f → polyMeasure ι α = Ω.map f →
-      polyNorm α p (polyFun P) = (∫⁻ y, ‖polyFun P (f y)‖ₑ ^ p ∂Ω) ^ (1 / p) := by
-    intro α f hf e
-    rw [polyNorm, eLpNorm_eq_lintegral_rpow_eNorm_toReal hp' ENNReal.ofReal_ne_top
-      (measurable_polyFun P).aestronglyMeasurable, ENNReal.toReal_ofReal hp.le, e,
-      lintegral_map hF hf]
-  rw [hnorm 1 _ hψm hmap1]
-  have key : Tendsto (fun α ↦ ∫⁻ y, ‖polyFun P (φ α y)‖ₑ ^ p ∂Ω) (𝓝[>] 1)
-      (𝓝 (∫⁻ y, ‖polyFun P (fun i ↦ (y i).2)‖ₑ ^ p ∂Ω)) := by
-    have hae : ∀ᵐ y ∂Ω, ∀ i ∈ P.vars, (y i).1 ∈ Ioo (0 : ℝ) 1 ∧ ‖(y i).2‖ ≤ 1 := by
-      rw [eventually_all_finset]
-      intro i _
-      have h := measurePreserving_eval_infinitePi (fun _ : ι ↦ ν) i
-      refine h.quasiMeasurePreserving.ae (p := fun y ↦ y.1 ∈ Ioo (0 : ℝ) 1 ∧ ‖y.2‖ ≤ 1) ?_
-      have h1 : ∀ᵐ x ∂volume.restrict (Icc (0 : ℝ) 1), x ∈ Ioo (0 : ℝ) 1 := by
-        rw [← Measure.restrict_congr_set Ioo_ae_eq_Icc]
-        exact ae_restrict_mem measurableSet_Ioo
-      have h2 : ∀ᵐ w ∂circleMeasure, ‖w‖ ≤ 1 := by
-        have e : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-        exact e ▸ ae_norm_le_one_bergmanMeasure 1
-      filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1,
-        Measure.quasiMeasurePreserving_snd.ae h2] with y hy1 hy2
-      exact ⟨hy1, hy2⟩
-    refine tendsto_lintegral_filter_of_dominated_convergence
-      (fun _ ↦ (∑ κ ∈ P.support, ‖P.coeff κ‖ₑ) ^ p)
-      (Eventually.of_forall fun α ↦ hF.comp (hφm α)) (Eventually.of_forall fun α ↦ ?_) ?_ ?_
-    · filter_upwards [hae] with y hy
-      refine ENNReal.rpow_le_rpow ?_ hp.le
-      refine enorm_polyFun_le_sum P fun i hi ↦ ?_
-      have h3 : √(1 - (y i).1 ^ (1 / (α - 1))) ≤ 1 := by
-        refine Real.sqrt_le_one.2 ?_
-        have := Real.rpow_nonneg (hy i hi).1.1.le (1 / (α - 1))
-        linarith
-      simp only [hφ]
-      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
-      nlinarith [(hy i hi).2, norm_nonneg (y i).2,
-        Real.sqrt_nonneg (1 - (y i).1 ^ (1 / (α - 1)))]
-    · rw [lintegral_const, measure_univ, mul_one]
-      exact ENNReal.rpow_ne_top_of_nonneg hp.le
-        (ENNReal.sum_ne_top.2 fun _ _ ↦ eNorm_ne_top)
-    · filter_upwards [hae] with y hy
-      refine (ENNReal.continuous_rpow_const.tendsto _).comp ?_
-      classical
-      set g : ℝ → ι → ℂ := fun α i ↦ if i ∈ P.vars then φ α y i else (y i).2 with hg
-      have heq : ∀ α, polyFun P (φ α y) = polyFun P (g α) := fun α ↦
-        polyFun_congr P fun i hi ↦ by simp [hg, hi]
-      simp_rw [heq]
-      have hc : Continuous (polyFun P) := by
-        unfold polyFun
-        exact MvPolynomial.continuous_eval P
-      refine ((hc.tendsto _).comp (tendsto_pi_nhds.2 fun i ↦ ?_)).eNorm
-      by_cases hi : i ∈ P.vars
-      · simp only [hg, hi, ite_true, hφ]
-        have h1 : Tendsto (fun α : ℝ ↦ 1 / (α - 1)) (𝓝[>] 1) atTop := by
-          simp only [one_div]
-          refine tendsto_inv_nhdsGT_zero.comp (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
-          · have : Tendsto (fun α : ℝ ↦ α - 1) (𝓝 1) (𝓝 (1 - 1)) :=
-              tendsto_id.sub tendsto_const_nhds
-            rw [sub_self] at this
-            exact this.mono_left nhdsWithin_le_nhds
-          · exact eventually_nhdsWithin_of_forall fun α hα ↦ sub_pos.2 (mem_Ioi.1 hα)
-        have h2 : Tendsto (fun α : ℝ ↦ (y i).1 ^ (1 / (α - 1))) (𝓝[>] 1) (𝓝 0) :=
-          (tendsto_rpow_atTop_of_base_lt_one _ (by linarith [(hy i hi).1.1])
-            (hy i hi).1.2).comp h1
-        have h3 : Tendsto (fun α : ℝ ↦ √(1 - (y i).1 ^ (1 / (α - 1)))) (𝓝[>] 1) (𝓝 1) := by
-          have := (tendsto_const_nhds (x := (1 : ℝ)).sub h2).sqrt
-          rwa [sub_zero, Real.sqrt_one] at this
-        have h4 := (Complex.continuous_ofReal.tendsto 1).comp h3
-        rw [Complex.ofReal_one] at h4
-        have h5 := h4.mul_const (y i).2
-        rwa [one_mul] at h5
-      · simp only [hg, hi, ite_false]
-        exact tendsto_const_nhds
-  refine Tendsto.congr' ?_ ((ENNReal.continuous_rpow_const.tendsto _).comp key)
+  rw [polyNorm_eq_lintegral_of_map hp P (by fun_prop) polyMeasure_one_eq_map]
+  refine Tendsto.congr' ?_
+    ((ENNReal.continuous_rpow_const.tendsto _).comp (tendsto_lintegral_polydiscPoint hp P))
   refine eventually_nhdsWithin_of_forall fun α hα ↦ ?_
-  exact (hnorm α _ (hφm α) (hmapα α hα)).symm
+  exact (polyNorm_eq_lintegral_of_map hp P (measurable_polydiscPoint α)
+    (polyMeasure_eq_map_polydiscPoint hα)).symm
+
+/-! ### Functions and their power series -/
 
 /-- A function at finite distance of a polynomial is a.e. strongly measurable. -/
 private theorem aesm_of_sub_lt_top {P : MvPolynomial ι ℂ}
@@ -214,6 +212,27 @@ private theorem polyNorm_polyFun_sub_comm (P Q : MvPolynomial ι ℂ) :
     polyNorm α p (polyFun (P - Q)) = polyNorm α p (polyFun (Q - P)) := by
   rw [polyFun_sub, polyFun_sub, polyNorm_sub_comm]
 
+/-- The triangle inequality for `‖·‖ ^ min p 1`, for a polynomial written through a second one. -/
+private theorem polyNorm_rpow_le_sub_add (hp : 0 < p) (u v : MvPolynomial ι ℂ) :
+    polyNorm α p (polyFun u) ^ min p 1 ≤
+      polyNorm α p (polyFun (u - v)) ^ min p 1 + polyNorm α p (polyFun v) ^ min p 1 := by
+  have := eLpNorm_rpow_min_add_le (μ := polyMeasure ι α) hp
+    (measurable_polyFun (u - v)).aestronglyMeasurable (measurable_polyFun v).aestronglyMeasurable
+  rwa [polyFun_sub, sub_add_cancel, ← polyFun_sub] at this
+
+/-- A function at finite distance of a polynomial has finite norm. -/
+private theorem polyNorm_ne_top_of_sub_polyFun (hp : 0 < p) {P : MvPolynomial ι ℂ}
+    (h : polyNorm α p (F - polyFun P) < ∞) : polyNorm α p F ≠ ∞ := by
+  have hq : 0 < min p 1 := lt_min hp one_pos
+  have h1 := polyNorm_rpow_sub_le hp (aesm_of_sub_lt_top h)
+    (measurable_polyFun P).aestronglyMeasurable (aestronglyMeasurable_const (b := (0 : ℂ)))
+  simp only [← Pi.zero_def, sub_zero] at h1
+  intro htop
+  rw [htop, ENNReal.top_rpow_of_pos hq, top_le_iff, ENNReal.add_eq_top] at h1
+  rcases h1 with h1 | h1
+  · exact ENNReal.rpow_ne_top_of_nonneg hq.le h.ne h1
+  · exact ENNReal.rpow_ne_top_of_nonneg hq.le (polyNorm_polyFun_ne_top α p P) h1
+
 /-- Polynomials which converge in norm form a Cauchy sequence. -/
 private theorem tendsto_polyNorm_sub_zero (hp : 0 < p) {P : ℕ → MvPolynomial ι ℂ}
     (h : Tendsto (fun k ↦ polyNorm α p (F - polyFun (P k))) atTop (𝓝 0)) :
@@ -256,8 +275,7 @@ theorem exists_isPowerSeries (hα : 1 ≤ α) (hp : 0 < p) (hF : MemBergmanPoly 
     have h := (tendsto_coeff_zero hα hp (tendsto_polyNorm_sub_zero hp herr) κ).norm
     rw [norm_zero] at h
     refine h.congr fun x ↦ ?_
-    rw [dist_eq_norm]
-    exact congrArg _ (coeff_sub_apply κ _ _)
+    simp [dist_eq_norm]
   choose a ha using hc
   exact ⟨a, P, herr, ha⟩
 
@@ -288,8 +306,16 @@ theorem IsPowerSeries.unique (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α
   funext κ
   have h1 := (hPa κ).sub (hQb κ)
   have h2 := tendsto_coeff_zero hα hp hR κ
-  simp only [coeff_sub_apply] at h2
+  simp only [AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply] at h2
   exact sub_eq_zero.1 (tendsto_nhds_unique h1 h2)
+
+/-- Subtracting a polynomial from a function subtracts its coefficients. -/
+private theorem IsPowerSeries.sub_polyFun (h : IsPowerSeries α p F a) (Q : MvPolynomial ι ℂ) :
+    IsPowerSeries α p (F - polyFun Q) fun κ ↦ a κ - Q.coeff κ := by
+  obtain ⟨P, hP, hPa⟩ := h
+  refine ⟨fun l ↦ P l - Q, hP.congr fun l ↦ ?_, fun κ ↦ ?_⟩
+  · rw [polyFun_sub, sub_sub_sub_cancel_right]
+  · simpa using (hPa κ).sub_const (Q.coeff κ)
 
 /-- The power series of a polynomial. -/
 theorem isPowerSeries_polyFun (α p : ℝ) (P : MvPolynomial ι ℂ) :
@@ -372,8 +398,7 @@ private theorem tendsto_polyNorm_sub_dilate (α p : ℝ) (Q : MvPolynomial ι �
     intro r
     have hc : ∀ κ, (Q - dilateLin (ρ r) Q).coeff κ =
         Q.coeff κ - Q.coeff κ * κ.prod fun i k ↦ (ρ r i : ℂ) ^ k := fun κ ↦ by
-      rw [← coeff_dilateLin]
-      exact coeff_sub_apply κ _ _
+      simp [coeff_dilateLin]
     have hs : (Q - dilateLin (ρ r) Q).support ⊆ Q.support := by
       intro κ hκ
       rw [MvPolynomial.mem_support_iff, hc] at hκ
@@ -474,75 +499,43 @@ private theorem tendsto_polyNorm_dilate_zero (hα : 1 ≤ α) (hp : 0 < p) [Deci
   · intro κ hκ
     rw [MvPolynomial.notMem_support_iff.1 hκ, norm_zero]
 
-/-- The coefficients determine the function. -/
-theorem IsPowerSeries.ae_eq (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α p F a)
-    (h' : IsPowerSeries α p G a) : F =ᵐ[polyMeasure ι α] G := by
-  classical
-  obtain ⟨P, hP, hPa⟩ := h
-  obtain ⟨Q, hQ, hQa⟩ := h'
+/-- A Cauchy sequence of polynomials is bounded. -/
+private theorem exists_polyNorm_le_of_cauchy (hp : 0 < p) {R : ℕ → MvPolynomial ι ℂ}
+    (hcau : Tendsto (fun x : ℕ × ℕ ↦ polyNorm α p (polyFun (R x.1 - R x.2))) atTop (𝓝 0)) :
+    ∃ B : ℝ≥0, ∀ᶠ k in atTop, polyNorm α p (polyFun (R k)) ≤ B := by
   have hq : 0 < min p 1 := lt_min hp one_pos
-  have hF := aesm_of_tendsto hP
-  have hG := aesm_of_tendsto hQ
-  have hm : ∀ Q : MvPolynomial ι ℂ, AEStronglyMeasurable (polyFun Q) (polyMeasure ι α) :=
-    fun Q ↦ (measurable_polyFun Q).aestronglyMeasurable
-  set R : ℕ → MvPolynomial ι ℂ := fun k ↦ P k - Q k with hR
-  have hRc : ∀ κ, Tendsto (fun k ↦ (R k).coeff κ) atTop (𝓝 0) := by
-    intro κ
-    have h := (hPa κ).sub (hQa κ)
-    rw [sub_self] at h
-    exact h.congr fun k ↦ (coeff_sub_apply κ _ _).symm
-  -- `R k` tends to `F - G`
-  have hRFG : Tendsto (fun k ↦ polyNorm α p (polyFun (R k) - (F - G))) atTop (𝓝 0) := by
-    have h2 := (tendsto_rpow_zero hq hP).add (tendsto_rpow_zero hq hQ)
-    rw [add_zero] at h2
-    refine tendsto_zero_of_rpow_le hq (Eventually.of_forall fun k ↦ ?_) h2
-    have e : polyFun (R k) - (F - G) = (polyFun (P k) - F) + (G - polyFun (Q k)) := by
-      simp only [hR, polyFun_sub]
-      abel
-    rw [e]
-    refine (eLpNorm_rpow_min_add_le hp ((hm _).sub hF) (hG.sub (hm _))).trans_eq ?_
-    rw [eLpNorm_sub_comm (polyFun (P k))]
-    rfl
-  -- it suffices that `R k` tends to `0`
-  suffices hR0 : Tendsto (fun k ↦ polyNorm α p (polyFun (R k))) atTop (𝓝 0) by
-    have h0 : polyNorm α p (F - G) ^ min p 1 ≤ 0 := by
-      have h2 := (tendsto_rpow_zero hq hRFG).add (tendsto_rpow_zero hq hR0)
-      rw [add_zero] at h2
-      refine ge_of_tendsto' h2 fun k ↦ ?_
-      have := polyNorm_rpow_sub_le hp (hF.sub hG) (hm (R k))
-        (aestronglyMeasurable_const (b := (0 : ℂ)))
-      rw [polyNorm_sub_comm (F - G) (polyFun (R k))] at this
-      simpa [← Pi.zero_def] using this
-    have h1 : polyNorm α p (F - G) = 0 :=
-      (ENNReal.rpow_eq_zero_iff_of_pos hq).1 (nonpos_iff_eq_zero.1 h0)
-    have h2 := (eLpNorm_eq_zero_iff (by simpa using hp)).1 h1
-    filter_upwards [h2] with z hz
-    exact sub_eq_zero.1 hz
+  obtain ⟨⟨K, K'⟩, hK⟩ := eventually_atTop.1
+    ((tendsto_rpow_zero hq hcau).eventually (ge_mem_nhds one_pos))
+  set C := (1 + polyNorm α p (polyFun (R (max K K'))) ^ min p 1) ^ (min p 1)⁻¹ with hC
+  have hCtop : C ≠ ∞ := ENNReal.rpow_ne_top_of_nonneg (inv_nonneg.2 hq.le)
+    (ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top,
+      ENNReal.rpow_ne_top_of_nonneg hq.le (polyNorm_polyFun_ne_top α p _)⟩)
+  refine ⟨C.toNNReal, ?_⟩
+  filter_upwards [eventually_ge_atTop (max K K')] with k hk
+  rw [ENNReal.coe_toNNReal hCtop, hC, ENNReal.le_rpow_inv_iff hq]
+  exact (polyNorm_rpow_le_sub_add hp (R k) (R (max K K'))).trans (add_le_add
+    (hK (k, max K K') ⟨(le_max_left _ _).trans hk, le_max_right _ _⟩) le_rfl)
+
+/-- A Cauchy sequence of polynomials whose coefficients tend to `0` tends to `0` in norm. -/
+private theorem tendsto_polyNorm_zero_of_cauchy (hα : 1 ≤ α) (hp : 0 < p)
+    {R : ℕ → MvPolynomial ι ℂ}
+    (hcau : Tendsto (fun x : ℕ × ℕ ↦ polyNorm α p (polyFun (R x.1 - R x.2))) atTop (𝓝 0))
+    (hRc : ∀ κ, Tendsto (fun k ↦ (R k).coeff κ) atTop (𝓝 0)) :
+    Tendsto (fun k ↦ polyNorm α p (polyFun (R k))) atTop (𝓝 0) := by
+  classical
+  have hq : 0 < min p 1 := lt_min hp one_pos
   suffices h : Tendsto (fun k ↦ polyNorm α p (polyFun (R k)) ^ min p 1) atTop (𝓝 0) from
     tendsto_zero_of_rpow_le hq (Eventually.of_forall fun _ ↦ le_rfl) h
-  -- `R k` is a Cauchy sequence
-  have hcau : Tendsto (fun x : ℕ × ℕ ↦ polyNorm α p (polyFun (R x.1 - R x.2))) atTop (𝓝 0) := by
-    have h2 := (tendsto_rpow_zero hq (tendsto_polyNorm_sub_zero hp hP)).add
-      (tendsto_rpow_zero hq (tendsto_polyNorm_sub_zero hp hQ))
-    rw [add_zero] at h2
-    refine tendsto_zero_of_rpow_le hq (Eventually.of_forall fun x ↦ ?_) h2
-    have e : polyFun (R x.1 - R x.2) =
-        polyFun (P x.1 - P x.2) + -polyFun (Q x.1 - Q x.2) := by
-      simp only [hR, polyFun_sub]
-      abel
-    rw [e]
-    refine (eLpNorm_rpow_min_add_le hp (hm _) (hm _).neg).trans_eq ?_
-    rw [eLpNorm_neg]
-    rfl
   rw [ENNReal.tendsto_nhds_zero]
   intro ε hε
   have hε4 : (0 : ℝ≥0∞) < ε / 4 := ENNReal.div_pos hε.ne' ENNReal.ofNat_ne_top
+  -- an index `N` from which the sequence is within `ε / 4` of `R N`
   obtain ⟨⟨K, K'⟩, hK⟩ := eventually_atTop.1
     ((tendsto_rpow_zero hq hcau).eventually (ge_mem_nhds hε4))
   set N := max K K'
   have hKN : ∀ k ≥ N, polyNorm α p (polyFun (R k - R N)) ^ min p 1 ≤ ε / 4 := fun k hk ↦
     hK (k, N) ⟨(le_max_left _ _).trans hk, le_max_right _ _⟩
-  -- the dilation
+  -- a dilation which is close to the identity on `R N`
   have hr : Tendsto (fun n : ℕ ↦ (n : ℝ) / (n + 1)) atTop (𝓝 1) :=
     tendsto_natCast_div_add_atTop 1
   have hclose := (tendsto_rpow_zero hq ((tendsto_polyNorm_sub_dilate α p (R N)).comp hr))
@@ -557,43 +550,15 @@ theorem IsPowerSeries.ae_eq (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α 
     simp only [hρ]
     split_ifs
     exacts [⟨hr0, hr1.le⟩, ⟨le_rfl, zero_le_one⟩]
-  -- bound of the norms
-  have hfin : polyNorm α p (F - G) ≠ ∞ := by
-    obtain ⟨k, hk⟩ := (hRFG.eventually (gt_mem_nhds ENNReal.zero_lt_top)).exists
-    have h1 := polyNorm_rpow_sub_le hp (hF.sub hG) (hm (R k))
-      (aestronglyMeasurable_const (b := (0 : ℂ)))
-    rw [polyNorm_sub_comm (F - G) (polyFun (R k))] at h1
-    simp only [← Pi.zero_def, sub_zero] at h1
-    intro htop
-    rw [htop, ENNReal.top_rpow_of_pos hq, top_le_iff, ENNReal.add_eq_top] at h1
-    rcases h1 with h1 | h1
-    · exact ENNReal.rpow_ne_top_of_nonneg hq.le hk.ne h1
-    · exact ENNReal.rpow_ne_top_of_nonneg hq.le (polyNorm_polyFun_ne_top α p (R k)) h1
-  have hB : ∃ B : ℝ≥0, ∀ᶠ k in atTop, polyNorm α p (polyFun (R k)) ≤ B := by
-    set C := (1 + polyNorm α p (F - G) ^ min p 1) ^ (min p 1)⁻¹ with hC
-    have hCtop : C ≠ ∞ := ENNReal.rpow_ne_top_of_nonneg (inv_nonneg.2 hq.le)
-      (ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top,
-        ENNReal.rpow_ne_top_of_nonneg hq.le hfin⟩)
-    refine ⟨C.toNNReal, ?_⟩
-    filter_upwards [(tendsto_rpow_zero hq hRFG).eventually (ge_mem_nhds one_pos)] with k hk
-    rw [ENNReal.coe_toNNReal hCtop, hC, ENNReal.le_rpow_inv_iff hq]
-    have h1 := polyNorm_rpow_sub_le hp (hm (R k)) (hF.sub hG)
-      (aestronglyMeasurable_const (b := (0 : ℂ)))
-    simp only [← Pi.zero_def, sub_zero] at h1
-    exact h1.trans (add_le_add hk le_rfl)
-  obtain ⟨B, hB⟩ := hB
+  -- the dilations of the sequence tend to `0`
+  obtain ⟨B, hB⟩ := exists_polyNorm_le_of_cauchy hp hcau
   have h5 := tendsto_rpow_zero hq
     (tendsto_polyNorm_dilate_zero hα hp (R N).vars hr0 hr1 hB hRc)
   filter_upwards [h5.eventually (ge_mem_nhds hε4), eventually_ge_atTop N] with k hk hkN
-  have htri : ∀ u v : MvPolynomial ι ℂ, polyNorm α p (polyFun u) ^ min p 1 ≤
-      polyNorm α p (polyFun (u - v)) ^ min p 1 + polyNorm α p (polyFun v) ^ min p 1 := by
-    intro u v
-    have := eLpNorm_rpow_min_add_le hp (hm (u - v)) (hm v)
-    rwa [polyFun_sub, sub_add_cancel, ← polyFun_sub] at this
   have hcontr : polyNorm α p (polyFun (dilateLin ρ (R N - R k))) ^ min p 1 ≤ ε / 4 := by
     refine le_trans (ENNReal.rpow_le_rpow ?_ hq.le) (hKN k hkN)
     rw [polyFun_dilateLin]
-    exact (polyNorm_dilate_polyFun_le hα hp hρI _).trans_eq (polyNorm_polyFun_sub_comm _ _)
+    exact (polyNorm_dilate_le hα hp hρI _).trans_eq (polyNorm_polyFun_sub_comm _ _)
   have h4 : (ε / 4 + ε / 4) + (ε / 4 + ε / 4) = ε := by
     have e : ε / 4 = ε / 2 / 2 := by
       rw [div_eq_mul_inv, div_eq_mul_inv, div_eq_mul_inv, mul_assoc,
@@ -602,23 +567,58 @@ theorem IsPowerSeries.ae_eq (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α 
     rw [e, ENNReal.add_halves, ENNReal.add_halves]
   calc polyNorm α p (polyFun (R k)) ^ min p 1
       ≤ polyNorm α p (polyFun (R k - R N)) ^ min p 1 + polyNorm α p (polyFun (R N)) ^ min p 1 :=
-        htri _ _
+        polyNorm_rpow_le_sub_add hp _ _
     _ ≤ ε / 4 + (ε / 4 + (ε / 4 + ε / 4)) := by
-        refine add_le_add (hKN k hkN) ((htri (R N) (dilateLin ρ (R N))).trans
-          (add_le_add hn ?_))
-        refine (htri (dilateLin ρ (R N)) (dilateLin ρ (R k))).trans (add_le_add ?_ hk)
+        refine add_le_add (hKN k hkN) ((polyNorm_rpow_le_sub_add hp (R N)
+          (dilateLin ρ (R N))).trans (add_le_add hn ?_))
+        refine (polyNorm_rpow_le_sub_add hp (dilateLin ρ (R N)) (dilateLin ρ (R k))).trans
+          (add_le_add ?_ hk)
         rwa [← map_sub]
     _ = ε := by
         conv_rhs => rw [← h4]
         rw [add_assoc (ε / 4)]
 
+/-- The coefficients determine the function. -/
+theorem IsPowerSeries.ae_eq (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α p F a)
+    (h' : IsPowerSeries α p G a) : F =ᵐ[polyMeasure ι α] G := by
+  obtain ⟨P, hP, hPa⟩ := h
+  obtain ⟨Q, hQ, hQa⟩ := h'
+  have hq : 0 < min p 1 := lt_min hp one_pos
+  have hF := aesm_of_tendsto hP
+  have hG := aesm_of_tendsto hQ
+  have hm : ∀ Q : MvPolynomial ι ℂ, AEStronglyMeasurable (polyFun Q) (polyMeasure ι α) :=
+    fun Q ↦ (measurable_polyFun Q).aestronglyMeasurable
+  set R : ℕ → MvPolynomial ι ℂ := fun k ↦ P k - Q k with hR
+  have hRc : ∀ κ, Tendsto (fun k ↦ (R k).coeff κ) atTop (𝓝 0) := fun κ ↦ by
+    simpa [hR] using (hPa κ).sub (hQa κ)
+  -- `R k` tends to `F - G`
+  have hRFG : Tendsto (fun k ↦ polyNorm α p (F - G - polyFun (R k))) atTop (𝓝 0) := by
+    have h2 := (tendsto_rpow_zero hq hP).add (tendsto_rpow_zero hq hQ)
+    rw [add_zero] at h2
+    refine tendsto_zero_of_rpow_le hq (Eventually.of_forall fun k ↦ ?_) h2
+    have e : F - G - polyFun (R k) = (F - polyFun (P k)) + (polyFun (Q k) - G) := by
+      simp only [hR, polyFun_sub]
+      abel
+    rw [e]
+    refine (eLpNorm_rpow_min_add_le hp (hF.sub (hm _)) ((hm _).sub hG)).trans_eq ?_
+    rw [eLpNorm_sub_comm (polyFun (Q k))]
+    rfl
+  -- `R k` also tends to `0`, so `F - G` has norm `0`
+  have hR0 := tendsto_polyNorm_zero_of_cauchy hα hp (tendsto_polyNorm_sub_zero hp hRFG) hRc
+  have h1 : polyNorm α p (F - G) = 0 := tendsto_nhds_unique (tendsto_polyNorm hp hRFG) hR0
+  filter_upwards [(eLpNorm_eq_zero_iff (by simpa using hp)).1 h1] with z hz
+  exact sub_eq_zero.1 hz
+
+/-! ### Pointwise estimates -/
+
+private theorem one_sub_norm_sq_pos {w : ℂ} (hw : ‖w‖ < 1) : 0 < 1 - ‖w‖ ^ 2 :=
+  sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
+
 /-- In `𝔻^ι ∩ ℓ²` the finite products `∏ (1 - |z_i|²)⁻¹` are bounded by the infinite one. -/
 private theorem prod_le_tprod_inv {z : ι → ℂ} (hz : ∀ i, ‖z i‖ < 1)
     (hz2 : Summable fun i ↦ ‖z i‖ ^ 2) (S : Finset ι) :
     ∏ i ∈ S, (1 - ‖z i‖ ^ 2)⁻¹ ≤ ∏' i, (1 - ‖z i‖ ^ 2)⁻¹ := by
-  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ by
-    have := pow_lt_one₀ (norm_nonneg _) (hz i) two_ne_zero
-    linarith
+  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ one_sub_norm_sq_pos (hz i)
   have h1 : ∀ i, 1 ≤ (1 - ‖z i‖ ^ 2)⁻¹ := fun i ↦
     (one_le_inv₀ (hpos i)).2 (by linarith [sq_nonneg ‖z i‖])
   have hm : Multipliable fun i ↦ (1 - ‖z i‖ ^ 2)⁻¹ := by
@@ -650,9 +650,7 @@ theorem enorm_polyFun_le (hα : 1 ≤ α) (hp : 0 < p) (P : MvPolynomial ι ℂ)
   set w : ι → ℂ := fun i ↦ if i ∈ P.vars then z i else 0 with hw
   set K : ι → ℝ≥0∞ := fun i ↦
     if i ∈ P.vars then ENNReal.ofReal (((1 - ‖z i‖ ^ 2)⁻¹) ^ (α / p)) else 1 with hK
-  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ by
-    have := pow_lt_one₀ (norm_nonneg _) (hz i) two_ne_zero
-    linarith
+  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ one_sub_norm_sq_pos (hz i)
   have h := eLpNorm_dilate_le (ι := ι) (q := p) hp le_rfl (fun i ↦ Measure.dirac (w i))
     (fun _ ↦ bergmanMeasure α) (fun _ ↦ 1) K P.vars (fun i hi ↦ by
       simp only [hK, ite_eq_right hi]) (fun i Q ↦ by
@@ -671,7 +669,7 @@ theorem enorm_polyFun_le (hα : 1 ≤ α) (hp : 0 < p) (P : MvPolynomial ι ℂ)
         rfl
       rw [eLpNorm_congr_ae e, eLpNorm_const _ (by simpa using hp) (NeZero.ne _), measure_univ,
         ENNReal.one_rpow, mul_one, hKw, ← bergmanNorm_eval hα hp]
-      exact enorm_apply_le_bergmanNorm hα hp (differentiableOn_eval Q) hwi) P
+      exact enorm_apply_le_bergmanNorm hα hp Q.differentiableOn hwi) P
   have e1 : dilate (fun _ ↦ (1 : ℝ)) (polyFun P) = polyFun P := by
     funext x
     simp [dilate]
@@ -711,26 +709,12 @@ private theorem exists_bound_tsum (hα : 1 ≤ α) (hp : 0 < p) {z : ι → ℂ}
   set β := twoExp α p with hβ
   have hβ0 : 0 < β := one_pos.trans_le (one_le_twoExp hα)
   set M := ∏' i, (1 - ‖z i‖ ^ 2)⁻¹
-  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ by
-    have := pow_lt_one₀ (norm_nonneg _) (hz i) two_ne_zero
-    linarith
+  have hpos : ∀ i, 0 < 1 - ‖z i‖ ^ 2 := fun i ↦ one_sub_norm_sq_pos (hz i)
   refine ⟨√(M ^ β), Real.sqrt_nonneg _, fun F a h ↦ ?_⟩
   have hfin : polyNorm α p F ≠ ∞ := by
-    have h' := h
-    obtain ⟨P, hP, -⟩ := h'
-    have hF := aesm_of_tendsto hP
+    obtain ⟨P, hP, -⟩ := h
     obtain ⟨k, hk⟩ := (hP.eventually (gt_mem_nhds ENNReal.zero_lt_top)).exists
-    have h1 := eLpNorm_rpow_min_add_le (μ := polyMeasure ι α) hp
-      (hF.sub (measurable_polyFun (P k)).aestronglyMeasurable)
-      (measurable_polyFun (P k)).aestronglyMeasurable
-    rw [sub_add_cancel] at h1
-    have hq : 0 < min p 1 := lt_min hp one_pos
-    intro htop
-    unfold polyNorm at htop hk
-    rw [htop, ENNReal.top_rpow_of_pos hq, top_le_iff, ENNReal.add_eq_top] at h1
-    rcases h1 with h1 | h1
-    · exact ENNReal.rpow_ne_top_of_nonneg hq.le hk.ne h1
-    · exact ENNReal.rpow_ne_top_of_nonneg hq.le (polyNorm_polyFun_ne_top α p (P k)) h1
+    exact polyNorm_ne_top_of_sub_polyFun hp hk
   set T := (polyNorm α p F).toReal
   have hTF : ENNReal.ofReal T = polyNorm α p F := ENNReal.ofReal_toReal hfin
   have hsum : ∀ A : Finset (ι →₀ ℕ),
@@ -782,6 +766,28 @@ private theorem exists_bound_tsum (hα : 1 ≤ α) (hp : 0 < p) {z : ι → ℂ}
   exact ENNReal.ofReal_le_ofReal
     ((norm_tsum_le_tsum_norm hs).trans (Real.tsum_le_of_sum_le (fun _ ↦ norm_nonneg _) hsum))
 
+/-- The values of approximating polynomials at a point converge to the sum of the series. -/
+private theorem tendsto_polyFun_of_bound {z : ι → ℂ} {K : ℝ}
+    (hb : ∀ (F : (ι → ℂ) → ℂ) (a : (ι →₀ ℕ) → ℂ), IsPowerSeries α p F a →
+      Summable (fun κ ↦ a κ * monomialFun κ z) ∧
+        ‖∑' κ, a κ * monomialFun κ z‖ₑ ≤ ENNReal.ofReal K * polyNorm α p F)
+    (h : IsPowerSeries α p F a) {P : ℕ → MvPolynomial ι ℂ}
+    (hP : Tendsto (fun k ↦ polyNorm α p (F - polyFun (P k))) atTop (𝓝 0)) :
+    Tendsto (fun k ↦ polyFun (P k) z) atTop (𝓝 (∑' κ, a κ * monomialFun κ z)) := by
+  rw [tendsto_iff_eNorm_sub_tendsto_zero]
+  have h1 := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal K) hP (Or.inr ENNReal.ofReal_ne_top)
+  rw [mul_zero] at h1
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h1 (fun _ ↦ zero_le)
+    fun k ↦ ?_
+  have h2 := (hb _ _ (h.sub_polyFun (P k))).2
+  have h3 := hasSum_coeff_mul_monomialFun (P k) z
+  have h4 : (∑' κ, (a κ - (P k).coeff κ) * monomialFun κ z) =
+      (∑' κ, a κ * monomialFun κ z) - polyFun (P k) z := by
+    simp_rw [sub_mul]
+    rw [(hb F a h).1.tsum_sub h3.summable, h3.tsum_eq]
+  rw [h4] at h2
+  rwa [← eNorm_neg, neg_sub]
+
 /-- The power series (16) converges absolutely in `𝔻^ι ∩ ℓ²`, and its sum satisfies (15). -/
 theorem IsPowerSeries.summable (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries α p F a) {z : ι → ℂ}
     (hz : ∀ i, ‖z i‖ < 1) (hz2 : Summable fun i ↦ ‖z i‖ ^ 2) :
@@ -790,37 +796,9 @@ theorem IsPowerSeries.summable (hα : 1 ≤ α) (hp : 0 < p) (h : IsPowerSeries 
         ENNReal.ofReal ((∏' i, (1 - ‖z i‖ ^ 2)⁻¹) ^ (α / p)) * polyNorm α p F := by
   obtain ⟨K, -, hb⟩ := exists_bound_tsum hα hp hz hz2
   refine ⟨(hb F a h).1, ?_⟩
-  obtain ⟨P, hP, hPa⟩ := h
-  -- the values of the polynomials converge to the sum of the series
-  have hlim : Tendsto (fun k ↦ polyFun (P k) z) atTop (𝓝 (∑' κ, a κ * monomialFun κ z)) := by
-    have hsub : ∀ k, IsPowerSeries α p (F - polyFun (P k)) fun κ ↦ a κ - (P k).coeff κ := by
-      intro k
-      refine ⟨fun l ↦ P l - P k, ?_, fun κ ↦ ?_⟩
-      · refine hP.congr fun l ↦ ?_
-        rw [polyFun_sub, sub_sub_sub_cancel_right]
-      · simp only [coeff_sub_apply]
-        exact (hPa κ).sub_const _
-    have h1 : ∀ k, ‖(∑' κ, a κ * monomialFun κ z) - polyFun (P k) z‖ₑ ≤
-        ENNReal.ofReal K * polyNorm α p (F - polyFun (P k)) := by
-      intro k
-      have h2 := (hb _ _ (hsub k)).2
-      have h3 : HasSum (fun κ ↦ (P k).coeff κ * monomialFun κ z) (polyFun (P k) z) := by
-        rw [polyFun_eq_sum]
-        refine hasSum_sum_of_ne_finset_zero fun κ hκ ↦ ?_
-        rw [MvPolynomial.notMem_support_iff.1 hκ, zero_mul]
-      have h4 : (∑' κ, (a κ - (P k).coeff κ) * monomialFun κ z) =
-          (∑' κ, a κ * monomialFun κ z) - polyFun (P k) z := by
-        simp_rw [sub_mul]
-        rw [(hb F a ⟨P, hP, hPa⟩).1.tsum_sub h3.summable, h3.tsum_eq]
-      rwa [h4] at h2
-    rw [tendsto_iff_eNorm_sub_tendsto_zero]
-    have h5 := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal K) hP
-      (Or.inr ENNReal.ofReal_ne_top)
-    rw [mul_zero] at h5
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h5 (fun _ ↦ zero_le)
-      fun k ↦ ?_
-    rw [← eNorm_neg, neg_sub]
-    exact h1 k
+  have h' := h
+  obtain ⟨P, hP, -⟩ := h'
+  have hlim := tendsto_polyFun_of_bound hb h hP
   have h6 := ENNReal.Tendsto.const_mul
     (a := ENNReal.ofReal ((∏' i, (1 - ‖z i‖ ^ 2)⁻¹) ^ (α / p)))
     (tendsto_polyNorm hp hP) (Or.inr ENNReal.ofReal_ne_top)
@@ -848,32 +826,7 @@ theorem IsPowerSeries.ae_eq_tsum [Finite ι] (hα : 1 < α) (hp : 0 < p) (h : Is
   filter_upwards [hae, hball] with z hz hz1
   have hz2 : Summable fun i ↦ ‖z i‖ ^ 2 := Summable.of_finite
   obtain ⟨K, -, hb⟩ := exists_bound_tsum hα.le hp hz1 hz2
-  have hsub : ∀ k, IsPowerSeries α p (F - polyFun (P k)) fun κ ↦ a κ - (P k).coeff κ := by
-    intro k
-    obtain ⟨Q, hQ, hQa⟩ := h
-    refine ⟨fun l ↦ Q l - P k, ?_, fun κ ↦ ?_⟩
-    · refine hQ.congr fun l ↦ ?_
-      rw [polyFun_sub, sub_sub_sub_cancel_right]
-    · simp only [coeff_sub_apply]
-      exact (hQa κ).sub_const _
-  have hlim : Tendsto (fun k ↦ polyFun (P k) z) atTop (𝓝 (∑' κ, a κ * monomialFun κ z)) := by
-    rw [tendsto_iff_eNorm_sub_tendsto_zero]
-    have h5 := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal K) hP
-      (Or.inr ENNReal.ofReal_ne_top)
-    rw [mul_zero] at h5
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h5 (fun _ ↦ zero_le)
-      fun k ↦ ?_
-    have h2 := (hb _ _ (hsub k)).2
-    have h3 : HasSum (fun κ ↦ (P k).coeff κ * monomialFun κ z) (polyFun (P k) z) := by
-      rw [polyFun_eq_sum]
-      refine hasSum_sum_of_ne_finset_zero fun κ hκ ↦ ?_
-      rw [MvPolynomial.notMem_support_iff.1 hκ, zero_mul]
-    have h4 : (∑' κ, (a κ - (P k).coeff κ) * monomialFun κ z) =
-        (∑' κ, a κ * monomialFun κ z) - polyFun (P k) z := by
-      simp_rw [sub_mul]
-      rw [(hb F a h).1.tsum_sub h3.summable, h3.tsum_eq]
-    rw [h4] at h2
-    rwa [← eNorm_neg, neg_sub]
+  have hlim := tendsto_polyFun_of_bound hb h hP
   exact tendsto_nhds_unique hz (hlim.comp hns.tendsto_atTop)
 
 /-- The norm of `A²_α(𝔻^ι)`, (17). -/
@@ -896,13 +849,6 @@ theorem IsPowerSeries.polyNorm_two_sq (hα : 1 ≤ α) (h : IsPowerSeries α 2 F
       ENNReal.rpow_two]
     norm_num
   set S := ∑' κ, ‖a κ‖ₑ ^ 2 / c κ
-  have hsub : ∀ k, IsPowerSeries α 2 (F - polyFun (P k)) fun κ ↦ a κ - (P k).coeff κ := by
-    intro k
-    refine ⟨fun l ↦ P l - P k, ?_, fun κ ↦ ?_⟩
-    · refine hP.congr fun l ↦ ?_
-      rw [polyFun_sub, sub_sub_sub_cancel_right]
-    · simp only [coeff_sub_apply]
-      exact (hPa κ).sub_const _
   have hbound : ∀ k, polyNorm α 2 (polyFun (P k)) ≤
       S ^ (1 / 2 : ℝ) + polyNorm α 2 (F - polyFun (P k)) := by
     intro k
@@ -926,7 +872,7 @@ theorem IsPowerSeries.polyNorm_two_sq (hα : 1 ≤ α) (h : IsPowerSeries α 2 F
       exact sum_le_tsum A
     · rw [one_div (2 : ℝ), ENNReal.rpow_inv_le_iff two_pos, ENNReal.rpow_two]
       simp_rw [← one_div, hsq]
-      exact hlow _ _ (hsub k) A
+      exact hlow _ _ (IsPowerSeries.sub_polyFun ⟨P, hP, hPa⟩ (P k)) A
   have h4 : polyNorm α 2 F ≤ S ^ (1 / 2 : ℝ) := by
     have h5 := (tendsto_const_nhds (x := S ^ (1 / 2 : ℝ))).add hP
     rw [add_zero] at h5
@@ -967,7 +913,7 @@ theorem exists_isPowerSeries_two (hα : 1 ≤ α)
     refine le_trans ?_ (add_le_add (hind k) (hind l))
     rw [← tsum_add]
     refine (Finset.sum_le_sum fun κ _ ↦ ?_).trans (sum_le_tsum _)
-    rw [coeff_sub_apply, hcoeff, hcoeff]
+    rw [AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, hcoeff, hcoeff]
     by_cases hk : κ ∈ s k <;> by_cases hl : κ ∈ s l <;> simp [hk, hl, hf]
   have hcau : Tendsto (fun x : ℕ × ℕ ↦
       eLpNorm (polyFun (P x.1) - polyFun (P x.2)) (ENNReal.ofReal 2) (polyMeasure ι α))
@@ -1015,9 +961,6 @@ theorem lemma8 (hF : IsPowerSeries 2 1 F a) :
 private theorem eLpNorm_pow_bergmanMeasure_two {s : ℝ} (hs : 0 < s) (n : ℕ) :
     eLpNorm (fun w : ℂ ↦ w ^ n) (ENNReal.ofReal s) (bergmanMeasure 2) =
       ENNReal.ofReal ((2 / (n * s + 2)) ^ (1 / s)) := by
-  have hcirc : IsProbabilityMeasure circleMeasure := by
-    have e : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-    exact e ▸ isProbabilityMeasure_bergmanMeasure 1
   have hf : Continuous fun w : ℂ ↦ w ^ n := by fun_prop
   have hF : Measurable fun w : ℂ ↦ ‖w ^ n‖ₑ ^ s := by fun_prop
   have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / ((2 : ℝ) - 1))) : ℂ) * y.2 := by
@@ -1044,7 +987,6 @@ private theorem eLpNorm_pow_bergmanMeasure_two {s : ℝ} (hs : 0 < s) (n : ℕ) 
         ← Real.rpow_mul_natCast h4, ← Real.rpow_mul h4]
       congr 2
       ring
-    have : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
     rw [bergmanMeasure_eq_map one_lt_two, lintegral_map hF hm, lintegral_congr_ae h2,
       lintegral_prod _ (by fun_prop)]
     simp only [lintegral_const, measure_univ, mul_one]
@@ -1073,14 +1015,6 @@ theorem dilate_contractive_iff (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ}
   constructor
   · intro h i
     refine le_sqrt_of_contractive (α := 2) one_le_two hp hpq (hr i) fun Q ↦ ?_
-    have hX : ∀ Q : Polynomial ℂ, ∀ z : ι → ℂ,
-        polyFun (Polynomial.aeval (MvPolynomial.X i) Q) z = Q.eval (z i) := by
-      intro Q z
-      induction Q using Polynomial.induction_on' with
-      | add u v hu hv =>
-        simp only [polyFun, map_add, Polynomial.eval_add] at hu hv ⊢
-        rw [hu, hv]
-      | monomial n c => simp [polyFun]
     have hmp := measurePreserving_eval_infinitePi (fun _ : ι ↦ bergmanMeasure 2) i
     have key : ∀ (s : ℝ) (f : ℂ → ℂ), Continuous f →
         eLpNorm (fun z : ι → ℂ ↦ f (z i)) (ENNReal.ofReal s) (polyMeasure ι 2) =
@@ -1090,9 +1024,9 @@ theorem dilate_contractive_iff (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ}
     have e3 : dilate r (polyFun (Polynomial.aeval (MvPolynomial.X i) Q)) =
         fun z ↦ Q.eval ((r i : ℂ) * z i) := by
       funext z
-      exact hX Q _
+      exact polyFun_aeval_X i Q _
     have e4 : polyFun (Polynomial.aeval (MvPolynomial.X i) Q) = fun z ↦ Q.eval (z i) :=
-      funext (hX Q)
+      funext (polyFun_aeval_X i Q)
     rw [e3, e4] at h1
     unfold polyNorm at h1
     rw [key q (fun w ↦ Q.eval ((r i : ℂ) * w)) (by fun_prop),
@@ -1102,7 +1036,7 @@ theorem dilate_contractive_iff (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ}
     have h' := eLpNorm_dilate_le (ι := ι) (q := q) hp hpq (fun _ ↦ bergmanMeasure 2)
       (fun _ ↦ bergmanMeasure 2) r (fun _ ↦ 1) ∅ (fun _ _ ↦ rfl) (fun i Q ↦ by
         have h1 := (weissler_iff (n := 3) (by norm_num) hp hpq (hr i)).2 (h i)
-          (fun w ↦ Q.eval w) (differentiableOn_eval Q)
+          (fun w ↦ Q.eval w) Q.differentiableOn
         rw [e2] at h1
         rwa [one_mul, ← bergmanNorm_eval_mul one_le_two hq, ← bergmanNorm_eval one_le_two hp]) P
     simpa [polyNorm, polyMeasure] using h'
@@ -1113,7 +1047,6 @@ theorem dilate_bounded (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ} (hr : ∀ i
     (hfin : {i | √(p / q) < r i}.Finite) (h1 : ∀ i, √(p / q) < r i → r i < 1) :
     ∃ C : ℝ≥0, ∀ P : MvPolynomial ι ℂ,
       polyNorm 2 q (dilate r (polyFun P)) ≤ C * polyNorm 2 p (polyFun P) := by
-  classical
   have hq : 0 < q := hp.trans_le hpq
   set K : ι → ℝ≥0∞ := fun i ↦
     if √(p / q) < r i then ENNReal.ofReal ((1 - r i ^ 2) ^ (-(2 / p))) else 1 with hK
@@ -1132,7 +1065,7 @@ theorem dilate_bounded (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ} (hr : ∀ i
           have hrw : ‖(r i : ℂ) * w‖ ≤ r i := by
             rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hri0]
             exact mul_le_of_le_one_right hri0 hw
-          have h2 := enorm_apply_le_bergmanNorm (α := 2) one_le_two hp (differentiableOn_eval Q)
+          have h2 := enorm_apply_le_bergmanNorm (α := 2) one_le_two hp Q.differentiableOn
             (hrw.trans_lt hri)
           rw [bergmanNorm_eval one_le_two hp] at h2
           refine h2.trans (mul_le_mul_left (ENNReal.ofReal_le_ofReal ?_) _)
@@ -1143,7 +1076,7 @@ theorem dilate_bounded (hp : 0 < p) (hpq : p ≤ q) {r : ι → ℝ} (hr : ∀ i
         simp
       · simp only [hK, ite_eq_right hi, one_mul]
         have h2 := (weissler_iff (n := 3) (by norm_num) hp hpq (hr i)).2 (not_lt.1 hi)
-          (fun w ↦ Q.eval w) (differentiableOn_eval Q)
+          (fun w ↦ Q.eval w) Q.differentiableOn
         have e2 : (((3 : ℕ) : ℝ) + 1) / 2 = 2 := by norm_num
         rw [e2] at h2
         rwa [← bergmanNorm_eval_mul one_le_two hq, ← bergmanNorm_eval one_le_two hp]) P

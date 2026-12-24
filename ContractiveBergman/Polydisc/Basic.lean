@@ -12,6 +12,15 @@ public import ContractiveBergman.Tensor
 
 /-!
 # Polynomials in the Bergman spaces of the infinite polydisc
+
+Basic facts on the polynomials `P : MvPolynomial ι ℂ` as functions on the polydisc, for the
+spaces of Section 2 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, *Contractive inequalities
+for Bergman spaces and multiplicative Hankel forms*: measurability and finiteness of the norms;
+dilations and the inclusions `‖P‖_{β,q} ≤ ‖P‖_{α,p}`, which follow from their one-variable versions
+by tensorization (`eLpNorm_dilate_le`); the orthogonality of the monomials, proved with the rotation
+invariance of the one-variable measures, which gives the norm (17) of `A²_α`; the bound of the
+coefficients by the norm, obtained by comparison with `A²_β`, `β = twoExp α p`; and bounds for sums
+of the coefficients `c_α(κ)`.
 -/
 
 @[expose] public section
@@ -23,6 +32,7 @@ namespace ContractiveBergman
 
 variable {ι : Type*} {α β p q : ℝ}
 
+/-- The product measure on the polydisc is a probability measure. -/
 instance isProbabilityMeasure_polyMeasure (α : ℝ) : IsProbabilityMeasure (polyMeasure ι α) := by
   unfold polyMeasure
   infer_instance
@@ -40,14 +50,12 @@ theorem measurable_polyFun (P : MvPolynomial ι ℂ) : Measurable (polyFun P) :=
   rw [h]
   fun_prop
 
-theorem coeff_sub_apply (κ : ι →₀ ℕ) (P Q : MvPolynomial ι ℂ) :
-    (P - Q).coeff κ = P.coeff κ - Q.coeff κ := by
-  simp
-
+/-- `polyFun` commutes with subtraction. -/
 theorem polyFun_sub (P Q : MvPolynomial ι ℂ) : polyFun (P - Q) = polyFun P - polyFun Q := by
   funext z
   simp [polyFun]
 
+/-- `polyFun` of the zero polynomial. -/
 @[simp] theorem polyFun_zero : polyFun (0 : MvPolynomial ι ℂ) = 0 := by
   funext z
   simp [polyFun]
@@ -60,6 +68,7 @@ theorem ae_norm_le_one_polyMeasure (α : ℝ) (s : Finset ι) :
   have h := measurePreserving_eval_infinitePi (fun _ : ι ↦ bergmanMeasure α) i
   exact h.quasiMeasurePreserving.ae (ae_norm_le_one_bergmanMeasure α)
 
+/-- A monomial is bounded by one on the closed polydisc. -/
 theorem norm_monomialFun_le_one (κ : ι →₀ ℕ) {z : ι → ℂ} (hz : ∀ i ∈ κ.support, ‖z i‖ ≤ 1) :
     ‖monomialFun κ z‖ ≤ 1 := by
   rw [monomialFun, Finsupp.prod, norm_prod]
@@ -67,6 +76,8 @@ theorem norm_monomialFun_le_one (κ : ι →₀ ℕ) {z : ι → ℂ} (hz : ∀ 
   rw [norm_pow]
   exact pow_le_one₀ (norm_nonneg _) (hz i hi)
 
+/-- A polynomial is bounded on the closed polydisc by the sum of the moduli of its
+coefficients. -/
 theorem enorm_polyFun_le_sum (P : MvPolynomial ι ℂ) {z : ι → ℂ} (hz : ∀ i ∈ P.vars, ‖z i‖ ≤ 1) :
     ‖polyFun P z‖ₑ ≤ ∑ κ ∈ P.support, ‖P.coeff κ‖ₑ := by
   rw [polyFun_eq_sum]
@@ -92,10 +103,44 @@ theorem polyNorm_polyFun_le_sum (α p : ℝ) (P : MvPolynomial ι ℂ) :
   refine (eLpNorm_le_of_ae_eNorm_bound (measurable_polyFun P).aestronglyMeasurable h).trans ?_
   simp
 
+/-- The norm of a polynomial is finite. -/
 theorem polyNorm_polyFun_ne_top (α p : ℝ) (P : MvPolynomial ι ℂ) :
     polyNorm α p (polyFun P) ≠ ∞ :=
   ne_top_of_le_ne_top (ENNReal.sum_ne_top.2 fun _ _ ↦ eNorm_ne_top)
     (polyNorm_polyFun_le_sum α p P)
+
+/-- A polynomial is in `L²` of the product measure. -/
+theorem memLp_polyFun (α : ℝ) (P : MvPolynomial ι ℂ) :
+    MemLp (polyFun P) 2 (polyMeasure ι α) := by
+  have hb : ∀ᵐ z ∂polyMeasure ι α, ‖polyFun P z‖ ≤ ∑ κ ∈ P.support, ‖P.coeff κ‖ := by
+    filter_upwards [ae_norm_le_one_polyMeasure α P.vars] with z hz
+    rw [polyFun_eq_sum]
+    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun κ hκ ↦ ?_)
+    rw [norm_mul]
+    refine mul_le_of_le_one_right (norm_nonneg _) (norm_monomialFun_le_one κ fun i hi ↦ hz i ?_)
+    exact (MvPolynomial.mem_vars_iff_mem_support i).2 ⟨κ, hκ, hi⟩
+  exact MemLp.of_bound (measurable_polyFun P).aestronglyMeasurable _ hb
+
+/-- A polynomial as the sum of its monomials over all the exponents. -/
+theorem hasSum_coeff_mul_monomialFun (P : MvPolynomial ι ℂ) (z : ι → ℂ) :
+    HasSum (fun κ ↦ P.coeff κ * monomialFun κ z) (polyFun P z) := by
+  rw [polyFun_eq_sum]
+  refine hasSum_sum_of_ne_finset_zero fun κ hκ ↦ ?_
+  rw [MvPolynomial.notMem_support_iff.1 hκ, zero_mul]
+
+/-- A polynomial in the single variable `z_i`. -/
+theorem polyFun_aeval_X (i : ι) (Q : Polynomial ℂ) (z : ι → ℂ) :
+    polyFun (Polynomial.aeval (MvPolynomial.X i) Q) z = Q.eval (z i) := by
+  rw [polyFun, ← MvPolynomial.coe_aeval_eq_eval, RingHom.coe_coe,
+    ← Polynomial.aeval_algHom_apply, MvPolynomial.aeval_X]
+  rfl
+
+/-- A product of polynomials in different variables. -/
+theorem polyFun_prod_aeval_X (S : Finset ι) (Q : ι → Polynomial ℂ) (z : ι → ℂ) :
+    polyFun (∏ i ∈ S, Polynomial.aeval (MvPolynomial.X i) (Q i)) z =
+      ∏ i ∈ S, (Q i).eval (z i) := by
+  rw [polyFun, map_prod]
+  exact Finset.prod_congr rfl fun i _ ↦ polyFun_aeval_X i (Q i) z
 
 /-! ### Dilations -/
 
@@ -103,6 +148,7 @@ theorem polyNorm_polyFun_ne_top (α p : ℝ) (P : MvPolynomial ι ℂ) :
 noncomputable def dilateLin (r : ι → ℝ) : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial ι ℂ :=
   (MvPolynomial.aeval fun i ↦ MvPolynomial.C (r i : ℂ) * MvPolynomial.X i).toLinearMap
 
+/-- `dilateLin` is the dilation of the corresponding functions. -/
 theorem polyFun_dilateLin (r : ι → ℝ) (P : MvPolynomial ι ℂ) :
     polyFun (dilateLin r P) = dilate r (polyFun P) := by
   funext z
@@ -112,6 +158,7 @@ theorem polyFun_dilateLin (r : ι → ℝ) (P : MvPolynomial ι ℂ) :
   | add P Q hP hQ => simp [hP, hQ]
   | mul_X P i hP => simp [hP]
 
+/-- The dilation of a monomial. -/
 theorem dilateLin_monomial (r : ι → ℝ) (κ : ι →₀ ℕ) (c : ℂ) :
     dilateLin r (MvPolynomial.monomial κ c) =
       MvPolynomial.monomial κ (c * κ.prod fun i k ↦ (r i : ℂ) ^ k) := by
@@ -122,6 +169,7 @@ theorem dilateLin_monomial (r : ι → ℝ) (κ : ι →₀ ℕ) (c : ℂ) :
   refine Finsupp.prod_congr fun i _ ↦ ?_
   rw [mul_pow, map_pow]
 
+/-- The coefficients of a dilation. -/
 theorem coeff_dilateLin (r : ι → ℝ) (P : MvPolynomial ι ℂ) (κ : ι →₀ ℕ) :
     (dilateLin r P).coeff κ = P.coeff κ * κ.prod fun i k ↦ (r i : ℂ) ^ k := by
   classical
@@ -137,15 +185,13 @@ theorem coeff_dilateLin (r : ι → ℝ) (P : MvPolynomial ι ℂ) (κ : ι →�
 
 /-! ### One variable -/
 
-theorem differentiableOn_eval (Q : Polynomial ℂ) :
-    DifferentiableOn ℂ (fun w ↦ Q.eval w) (ball 0 1) :=
-  Q.differentiable.differentiableOn
-
+/-- The norm of a polynomial of one variable is its `L^p` norm. -/
 theorem bergmanNorm_eval (hα : 1 ≤ α) (hp : 0 < p) (Q : Polynomial ℂ) :
     bergmanNorm α p (fun w ↦ Q.eval w) =
       eLpNorm (fun w ↦ Q.eval w) (ENNReal.ofReal p) (bergmanMeasure α) :=
-  bergmanNorm_eq_of_continuousOn hα hp (differentiableOn_eval Q) Q.continuous.continuousOn
+  bergmanNorm_eq_of_continuousOn hα hp Q.differentiableOn Q.continuous.continuousOn
 
+/-- The norm of a dilation of a polynomial of one variable is its `L^p` norm. -/
 theorem bergmanNorm_eval_mul (hα : 1 ≤ α) (hp : 0 < p) (c : ℂ) (Q : Polynomial ℂ) :
     bergmanNorm α p (fun w ↦ Q.eval (c * w)) =
       eLpNorm (fun w ↦ Q.eval (c * w)) (ENNReal.ofReal p) (bergmanMeasure α) := by
@@ -154,18 +200,18 @@ theorem bergmanNorm_eval_mul (hα : 1 ≤ α) (hp : 0 < p) (c : ℂ) (Q : Polyno
 
 /-! ### Contractions on the polynomials -/
 
-/-- Dilations with factors in `[0, 1]` are contractions, on polynomials. -/
-theorem polyNorm_dilate_polyFun_le (hα : 1 ≤ α) (hp : 0 < p) {r : ι → ℝ}
+/-- Dilations with factors in `[0, 1]` are contractions of `A^p_α(𝔻^ι)`. -/
+theorem polyNorm_dilate_le (hα : 1 ≤ α) (hp : 0 < p) {r : ι → ℝ}
     (hr : ∀ i, r i ∈ Icc (0 : ℝ) 1) (P : MvPolynomial ι ℂ) :
     polyNorm α p (dilate r (polyFun P)) ≤ polyNorm α p (polyFun P) := by
   have h := eLpNorm_dilate_le (ι := ι) (q := p) hp le_rfl (fun _ ↦ bergmanMeasure α)
     (fun _ ↦ bergmanMeasure α) r (fun _ ↦ 1) ∅ (fun _ _ ↦ rfl) (fun i Q ↦ by
       rw [one_mul, ← bergmanNorm_eval_mul hα hp, ← bergmanNorm_eval hα hp]
-      exact bergmanNorm_dilate_le hα hp (differentiableOn_eval Q) (hr i)) P
+      exact bergmanNorm_dilate_le hα hp Q.differentiableOn (hr i)) P
   simpa [polyNorm, polyMeasure] using h
 
-/-- The inclusions of Section 2 on the polydisc, on polynomials. -/
-theorem polyNorm_polyFun_mono (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
+/-- The inclusions of Section 2 on the polydisc. -/
+theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
     (h : q / β ≤ p / α) (P : MvPolynomial ι ℂ) :
     polyNorm β q (polyFun P) ≤ polyNorm α p (polyFun P) := by
   have hq : 0 < q := hp.trans_le hpq
@@ -173,14 +219,42 @@ theorem polyNorm_polyFun_mono (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ
     (fun _ ↦ bergmanMeasure α) (fun _ ↦ 1) (fun _ ↦ 1) ∅ (fun _ _ ↦ rfl) (fun _ Q ↦ by
       simp only [Complex.ofReal_one, one_mul]
       rw [← bergmanNorm_eval hβ hq, ← bergmanNorm_eval hα hp]
-      exact bergmanNorm_le_bergmanNorm hp hpq hα hβ h (differentiableOn_eval Q)) P
+      exact bergmanNorm_le_bergmanNorm hp hpq hα hβ h Q.differentiableOn) P
   have e : dilate (fun _ ↦ (1 : ℝ)) (polyFun P) = polyFun P := by
     funext z
     simp [dilate]
   simpa [polyNorm, polyMeasure, e] using h'
 
+/-! ### The measures on the disc -/
+
+/-- For `α = 1` the measure `m_α` is the normalized arc length of the circle. -/
+theorem bergmanMeasure_one : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
+
+/-- A point of `[0, 1] × 𝕋` in the parametrization of `bergmanMeasure_eq_map`. -/
+theorem ae_mem_Icc_and_norm_le_one :
+    ∀ᵐ y ∂(volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure,
+      y.1 ∈ Icc (0 : ℝ) 1 ∧ ‖y.2‖ ≤ 1 := by
+  have : IsProbabilityMeasure circleMeasure :=
+    bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
+  have h1 : ∀ᵐ x ∂volume.restrict (Icc (0 : ℝ) 1), x ∈ Icc (0 : ℝ) 1 :=
+    ae_restrict_mem measurableSet_Icc
+  have h2 : ∀ᵐ w ∂circleMeasure, ‖w‖ ≤ 1 :=
+    bergmanMeasure_one ▸ ae_norm_le_one_bergmanMeasure 1
+  filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1,
+    Measure.quasiMeasurePreserving_snd.ae h2] with y hy1 hy2
+  exact ⟨hy1, hy2⟩
+
+/-- The points `√(1 - x^t) w` with `x ≥ 0` and `‖w‖ ≤ 1` are in the closed disc. -/
+theorem norm_sqrt_one_sub_rpow_mul_le_one {x : ℝ} (hx : 0 ≤ x) (t : ℝ) {w : ℂ} (hw : ‖w‖ ≤ 1) :
+    ‖(√(1 - x ^ t) : ℂ) * w‖ ≤ 1 := by
+  have h : √(1 - x ^ t) ≤ 1 :=
+    Real.sqrt_le_one.2 (sub_le_self _ (Real.rpow_nonneg hx t))
+  rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
+  exact (mul_le_mul h hw (norm_nonneg _) zero_le_one).trans_eq (mul_one _)
+
 /-! ### Orthogonality of the monomials -/
 
+/-- The measure of the circle is invariant under rotations. -/
 theorem integral_circleMeasure_rotate (u : Circle) {g : ℂ → ℂ} (hg : Continuous g) :
     ∫ w, g (u * w) ∂circleMeasure = ∫ w, g w ∂circleMeasure := by
   obtain ⟨t, ht⟩ := (AddCircle.homeomorphCircle (T := 1) one_ne_zero).surjective u
@@ -195,15 +269,14 @@ theorem integral_circleMeasure_rotate (u : Circle) {g : ℂ → ℂ} (hg : Conti
       (fun θ : UnitAddCircle ↦ g (AddCircle.toCircle θ : ℂ)) t]
   simp [AddCircle.toCircle_add, ht]
 
+/-- The measures `m_α` are invariant under rotations. -/
 theorem integral_bergmanMeasure_rotate (hα : 1 ≤ α) (u : Circle) {g : ℂ → ℂ}
     (hg : Continuous g) : ∫ w, g (u * w) ∂bergmanMeasure α = ∫ w, g w ∂bergmanMeasure α := by
-  rcases hα.eq_or_lt with h | h
-  · have e : bergmanMeasure α = circleMeasure := ite_eq_left h.ge
-    rw [e]
+  rcases hα.eq_or_lt with rfl | h
+  · rw [bergmanMeasure_one]
     exact integral_circleMeasure_rotate u hg
-  have : IsProbabilityMeasure circleMeasure := by
-    have e : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-    exact e ▸ isProbabilityMeasure_bergmanMeasure 1
+  have : IsProbabilityMeasure circleMeasure :=
+    bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
   have : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
   have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / (α - 1))) : ℂ) * y.2 := by fun_prop
   rw [bergmanMeasure_eq_map h,
@@ -216,20 +289,8 @@ theorem integral_bergmanMeasure_rotate (hα : 1 ≤ α) (u : Circle) {g : ℂ �
     intro v hv
     obtain ⟨C, hC⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn hv.continuousOn
     refine Integrable.of_bound (hv.measurable.comp hm).aestronglyMeasurable C ?_
-    have h1 : ∀ᵐ x ∂volume.restrict (Icc (0 : ℝ) 1), x ∈ Icc (0 : ℝ) 1 :=
-      ae_restrict_mem measurableSet_Icc
-    have h2 : ∀ᵐ w ∂circleMeasure, ‖w‖ ≤ 1 := by
-      have e : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-      exact e ▸ ae_norm_le_one_bergmanMeasure 1
-    filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1,
-      Measure.quasiMeasurePreserving_snd.ae h2] with y hy1 hy2
-    refine hC _ (mem_closedBall_zero_iff.2 ?_)
-    have h3 : √(1 - y.1 ^ (1 / (α - 1))) ≤ 1 := by
-      refine Real.sqrt_le_one.2 ?_
-      have := Real.rpow_nonneg hy1.1 (1 / (α - 1))
-      linarith
-    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
-    nlinarith [norm_nonneg y.2, Real.sqrt_nonneg (1 - y.1 ^ (1 / (α - 1)))]
+    filter_upwards [ae_mem_Icc_and_norm_le_one] with y hy
+    exact hC _ (mem_closedBall_zero_iff.2 (norm_sqrt_one_sub_rpow_mul_le_one hy.1.1 _ hy.2))
   rw [integral_prod _ (by exact hb _ (hg.comp (continuous_const_mul (u : ℂ)))),
     integral_prod _ (hb g hg)]
   refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
@@ -332,7 +393,8 @@ theorem integral_monomialFun_mul_conj [DecidableEq ι] (hα : 1 ≤ α) (κ l : 
       omega
     exact Finset.prod_eq_zero (Finset.mem_univ (⟨i, his⟩ : s)) (ite_eq_right hi)
 
-theorem eLpNorm_two_sq_eq_lintegral {X : Type*} {m : MeasurableSpace X} {μ : Measure X}
+/-- The square of the `L²` norm as an integral. -/
+private theorem eLpNorm_two_sq_eq_lintegral {X : Type*} {m : MeasurableSpace X} {μ : Measure X}
     {f : X → ℂ} (hf : AEStronglyMeasurable f μ) :
     eLpNorm f (ENNReal.ofReal 2) μ ^ 2 = ∫⁻ x, ‖f x‖ₑ ^ 2 ∂μ := by
   rw [ENNReal.ofReal_ofNat]
@@ -340,8 +402,8 @@ theorem eLpNorm_two_sq_eq_lintegral {X : Type*} {m : MeasurableSpace X} {μ : Me
   norm_num at h
   exact h
 
-/-- The norm (17) of a polynomial, as a sum over any finite set containing its support. -/
-theorem polyNorm_two_sq_eq_sum (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
+/-- The norm (17) of a polynomial. -/
+theorem polyNorm_two_sq_polyFun (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
     polyNorm α 2 (polyFun P) ^ 2 =
       ∑ κ ∈ P.support, ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff α κ) := by
   classical
@@ -382,12 +444,8 @@ theorem polyNorm_two_sq_eq_sum (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
     simp_rw [Complex.mul_conj'] at key
     push_cast
     simpa only [div_eq_mul_inv] using key
-  have hmem : MemLp (polyFun P) 2 (polyMeasure ι α) := by
-    have := polyNorm_polyFun_ne_top α 2 P
-    rw [polyNorm, ENNReal.ofReal_ofNat] at this
-    exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 this.lt_top
   have hsq : Integrable (fun z ↦ ‖polyFun P z‖ ^ 2) (polyMeasure ι α) :=
-    hmem.integrable_norm_pow two_ne_zero
+    (memLp_polyFun α P).integrable_norm_pow two_ne_zero
   rw [polyNorm, eLpNorm_two_sq_eq_lintegral (measurable_polyFun P).aestronglyMeasurable]
   have h2 : ∀ z, ‖polyFun P z‖ₑ ^ 2 = ENNReal.ofReal (‖polyFun P z‖ ^ 2) := by
     intro z
@@ -400,13 +458,25 @@ theorem polyNorm_two_sq_eq_sum (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
   rw [ENNReal.ofReal_div_of_pos (multiCoeff_pos hα0 κ), ENNReal.ofReal_pow (norm_nonneg _),
     ofReal_norm]
 
+/-- The norm (17) of a polynomial, as the image of a real sum. -/
+theorem polyNorm_two_sq_polyFun_ofReal (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) :
+    polyNorm α 2 (polyFun P) ^ 2 =
+      ENNReal.ofReal (∑ κ ∈ P.support, ‖P.coeff κ‖ ^ 2 / multiCoeff α κ) := by
+  have hc : ∀ κ : ι →₀ ℕ, 0 < multiCoeff α κ := multiCoeff_pos (one_pos.trans_le hα)
+  rw [polyNorm_two_sq_polyFun hα,
+    ENNReal.ofReal_sum_of_nonneg fun κ _ ↦ div_nonneg (sq_nonneg _) (hc κ).le]
+  refine Finset.sum_congr rfl fun κ _ ↦ ?_
+  rw [ENNReal.ofReal_div_of_pos (hc κ), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+
 /-! ### The coefficients -/
 
 /-- The exponent `β` with `‖P‖_{β,2} ≤ ‖P‖_{α,p}`. -/
 noncomputable def twoExp (α p : ℝ) : ℝ := max α (2 * α / p)
 
+/-- The exponent `twoExp α p` is at least one. -/
 theorem one_le_twoExp (hα : 1 ≤ α) : 1 ≤ twoExp α p := hα.trans (le_max_left _ _)
 
+/-- `‖P‖_{β,2} ≤ ‖P‖_{α,p}` for `β = twoExp α p`. -/
 theorem polyNorm_twoExp_le (hα : 1 ≤ α) (hp : 0 < p) (P : MvPolynomial ι ℂ) :
     polyNorm (twoExp α p) 2 (polyFun P) ≤ polyNorm α p (polyFun P) := by
   have : 0 < α := one_pos.trans_le hα
@@ -415,7 +485,7 @@ theorem polyNorm_twoExp_le (hα : 1 ≤ α) (hp : 0 < p) (P : MvPolynomial ι �
       refine max_eq_right ?_
       rw [le_div_iff₀ hp]
       nlinarith
-    refine polyNorm_polyFun_mono hp h hα (one_le_twoExp hα) (le_of_eq ?_) P
+    refine polyNorm_le_polyNorm hp h hα (one_le_twoExp hα) (le_of_eq ?_) P
     rw [e]
     field_simp
   · have e : twoExp α p = α := by
@@ -429,14 +499,14 @@ theorem polyNorm_twoExp_le (hα : 1 ≤ α) (hp : 0 < p) (P : MvPolynomial ι �
 theorem sum_coeff_div_le (hα : 1 ≤ α) (hp : 0 < p) (A : Finset (ι →₀ ℕ)) (P : MvPolynomial ι ℂ) :
     ∑ κ ∈ A, ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff (twoExp α p) κ) ≤
       polyNorm α p (polyFun P) ^ 2 := by
-  classical
   refine le_trans ?_ (pow_le_pow_left (polyNorm_twoExp_le hα hp P) 2)
-  rw [polyNorm_two_sq_eq_sum (one_le_twoExp hα)]
+  rw [polyNorm_two_sq_polyFun (one_le_twoExp hα)]
   refine Finset.sum_le_sum_of_ne_zero fun κ _ h ↦ ?_
   rw [MvPolynomial.mem_support_iff]
   intro h0
   simp [h0] at h
 
+/-- A coefficient is bounded by the norm. -/
 theorem enorm_coeff_le_sqrt (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) (P : MvPolynomial ι ℂ) :
     ‖P.coeff κ‖ₑ ≤ ENNReal.ofReal (√(multiCoeff (twoExp α p) κ)) * polyNorm α p (polyFun P) := by
   have hc : 0 < multiCoeff (twoExp α p) κ :=
@@ -448,14 +518,17 @@ theorem enorm_coeff_le_sqrt (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) (
 
 /-! ### Sums of the coefficients `c_α(κ)` -/
 
+/-- `c_α(j) ≥ 1` for `α ≥ 1`. -/
 theorem one_le_binomCoeff (hα : 1 ≤ α) (j : ℕ) : 1 ≤ binomCoeff α j := by
   refine Finset.one_le_prod₀ fun i _ ↦ ?_
   rw [one_le_div (by positivity)]
   linarith
 
-theorem one_le_multiCoeff (hα : 1 ≤ α) (κ : ι →₀ ℕ) : 1 ≤ multiCoeff α κ := by
-  exact Finset.one_le_prod₀ fun i _ ↦ one_le_binomCoeff hα _
+/-- `c_α(κ) ≥ 1` for `α ≥ 1`. -/
+theorem one_le_multiCoeff (hα : 1 ≤ α) (κ : ι →₀ ℕ) : 1 ≤ multiCoeff α κ :=
+  Finset.one_le_prod₀ fun _ _ ↦ one_le_binomCoeff hα _
 
+/-- The partial sums of `∑ c_α(j) x^j` are bounded by `(1 - x)^{-α}`. -/
 theorem sum_binomCoeff_mul_le (hα : 0 < α) {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x < 1) (N : ℕ) :
     ∑ j ∈ Finset.range N, binomCoeff α j * x ^ j ≤ (1 - x) ^ (-α) := by
   have h := hasSum_binomCoeff α (w := (x : ℂ)) (by rwa [Complex.norm_real, Real.norm_of_nonneg hx0])
