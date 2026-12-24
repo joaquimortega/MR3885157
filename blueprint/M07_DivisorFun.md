@@ -12,3 +12,15 @@
 * `sum_divisorFun_block_le`: `s ⊂ {1 ≤ n ≤ x}` with `1+log x = 2^{j+1}`, `x = exp(2^{j+1}-1) ≥ e ≥ 2`.
 * `sum_sum_mul_le_of_schur`: Cauchy-Schwarz with `K x_iy_j = [K^{1/2}(g_i/g_j)^{1/2}x_i][K^{1/2}(g_j/g_i)^{1/2}y_j]`: `(∑∑)² ≤ (∑_ix_i²∑_jKg_i/g_j)(∑_jy_j²∑_iKg_j/g_i) ≤ C²∑x_i²∑y_j²`. (`C ≥ 0` if `s` is not empty; if `s = ∅` both sides are `0`.)
 * `hasSum_abs_moebius`: `|μ|` is the indicator of the square-free integers; Euler product `∏(1+p^{-s}) = ∏(1-p^{-2s})/(1-p^{-s})` (look for it in `TauCeti/NumberTheory` first: `squarefree`, `riemannZeta (2 * s)`); or: every `n` is `k²m` with `m` square-free in one way, so `ζ(2s)∑|μ(m)|m^{-s} = ζ(s)`.
+
+## Implementation notes
+* `TauCeti.NumberTheory.LSeries.Moebius` is not compiled in the shared store (the build of its
+  dependencies fails with "read-only file system"). `hasSum_abs_moebius` is therefore proved in
+  `DivisorFun` with the Euler product of `|μ|` (private `hasProd_abs_moebius`, after
+  `TauCeti.LSeries_moebius_sq_eulerProduct_hasProd`).
+* `sum_antidiagonal_multiCoeff`: bijection of the antidiagonal of `μ` with the product over
+  `μ.support` of the antidiagonals, then `Finset.prod_sum`.
+* (19) and (20): partial sums are bounded with
+  `EulerProduct.summable_and_hasSum_smoothNumbers_prod_primesBelow_tsum`. (20), and with it
+  `sum_divisorFun_add_one_le`, goes through `d_α` as a multiplicative `ArithmeticFunction`.
+* `sum_sum_mul_le_of_schur`: proof of referee rv2 (`scratch/rv2_schur.lean`).

@@ -7,3 +7,10 @@
    `≤ K'K₀‖‖P(x,y)‖_{L^p(ν₀(dx))}‖_{L^p(ν'(dy))} = K'K₀‖P‖_{L^p(ν₀×ν')}`.
    Minkowski: `TauCeti…MinkowskiIntegral.lintegral_Lp_lintegral_le` with exponent `q/p ≥ 1` for `g = |P(r₀x,y)|^p`: `(∫(∫g dy)^{q/p}dx)^{p/q} ≤ ∫(∫g^{q/p}dx)^{p/q}dy`; then the power `1/p`.
 Work with `∫⁻ ‖·‖ₑ^p` (`eLpNorm_eq_lintegral_rpow_enorm`); all functions are continuous, so measurable. (If a norm on the right is infinite there is nothing to prove; no bound for the supports of the measures is needed.)
+
+## Implementation notes
+* The reduction to finitely many variables uses `MvPolynomial.exists_fin_rename`, which gives
+  `Fin n` directly (no passage through the finset `P.vars`). The push-forward of `infinitePi μ`
+  under `z ↦ z ∘ f` is computed with `Measure.pi_eq` and `Measure.infinitePi_pi`.
+* In this version of Mathlib `eLpNorm_eq_lintegral_rpow_eNorm_toReal` requires
+  `AEStronglyMeasurable`.
