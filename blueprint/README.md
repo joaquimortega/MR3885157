@@ -3,7 +3,7 @@ One file per module; the Lean statements are in `ContractiveBergman/<Module>.lea
 
 | File | Lean modules | Paper | Depends on |
 |---|---|---|---|
-| M01_OneVar | `OneVar` | 2.1: (3)-(6) | `Defs`, vendored `Monotonicity` |
+| M01_OneVar | `OneVar` | 2.1: (3)-(6) | `Defs`, `Monotonicity` |
 | M02_Inclusion | `Inclusion` | Theorem 1, Question, Corollaries 2, 3, (7), (8) | M01, `Monotonicity` |
 | M03_Carlen | `Carlen` | Lemma 4 | M01 |
 | M04_Sphere | `Sphere`, `SphereRemark` | Lemma 7, Theorem 6, Remark | M01, M02 (remark only) |
@@ -18,13 +18,15 @@ One file per module; the Lean statements are in `ContractiveBergman/<Module>.lea
 | M13_Carleson | `Carleson` | Section 5 | M08, M12 |
 | M14_Variational | `Variational` | Lemma 5 | M02, `Monotonicity` |
 
+`Monotonicity` is the part of the formalization of MR4929479 that is used here (see `Monotonicity/README.md`). The result of the quality pass is in `QUALITY_PASS.md`.
+
 Notation: `m_α` = `bergmanMeasure α`; `‖f‖_{α,p}` = `bergmanNorm α p f` (one variable) or `polyNorm α p` (several variables);
 `c_α(j)` = `binomCoeff`, `c_α(κ)` = `multiCoeff`, `d_α(n)` = `divisorFun`; `⟨P,φ⟩` = `symbolPairing 2 ρ P` where `φ = ∑ conj(ρ_κ) z^κ`.
 All the norms are in `[0,∞]` (`eLpNorm`), so a statement "bounded" is "finite". `eLpNorm` is `∞` for functions that are not a.e. strongly measurable.
 Mathlib has no quasi-triangle inequality with constant 1 for `p < 1`: use `eLpNorm_add_le'` (constant `LpAddConst`) or `|x+y|^p ≤ |x|^p+|y|^p`.
 
 ## Changes with respect to the paper
-* Theorem 1: the proof of the paper uses a compactness claim that is false (see NOTEBOOK); we use the comparison theorem of MR4929479, which gives every `α > 1`.
+* Theorem 1: the proof of the paper uses a compactness claim that is false (item 4 of `NOTEBOOK.md`); we use the comparison theorem of MR4929479, which gives every `α > 1`.
 * Theorem 6: Beckner's theorem is replaced by an entropy inequality for Poisson extensions, proved here.
 * Theorem 12 holds with no Möbius factor for every `0 < p ≤ 2`, as a consequence of the general inclusion.
 * Theorem 16: Rankin's trick instead of the asymptotic formula (26).
