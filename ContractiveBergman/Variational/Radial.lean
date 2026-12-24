@@ -8,14 +8,24 @@ module
 public import Mathlib
 public import ContractiveBergman.Variational.Bliss
 public import ContractiveBergman.Variational.Compare
+import TauCeti.Analysis.Calculus.Rademacher
 
 /-!
 # A sharp one-dimensional Sobolev inequality
 
-`radial_sobolev` follows from the sharp radial Sobolev inequality `bliss_sobolev` in dimension
-`N = 2α + 2` by one change of variables `σ = y(1/(1 + r²))^{-1/α} - 1`, where `y` is the
-distribution function of the Beta law `(α + 1, α + 1)`, and the substitution
-`f(r) = v(σ) (1 + r²)^{-α} (1 + σ)^{α/2}`.
+For `α > 1` and `v ≥ 0` nonincreasing on `(0, ∞)`, bounded, Lipschitz away from `0` and with
+bounded support,
+`(α/4) (α ∫ v^{2(α+1)/α} dσ)^{α/(α+1)} ≤ ∫ σ(1+σ) v'² dσ + (α(α-2)/4) ∫ v² dσ`
+(`radial_sobolev`).
+
+It follows from the sharp radial Sobolev inequality `bliss_sobolev` in dimension `N = 2α + 2` by
+one change of variables `σ = y(1/(1 + r²))^{-1/α} - 1`, where `y` is the distribution function of
+the Beta law `(α + 1, α + 1)`, and the substitution `f(r) = v(σ) (1 + r²)^{-α} (1 + σ)^{α/2}`.
+The two left sides differ by a total derivative and by a term whose sign is given by
+`betaDensity_sq_le`.
+
+This is used in the proof of Lemma 5 of O. F. Brevig, J. Ortega-Cerdà, K. Seip and J. Zhao,
+*Contractive inequalities for Hardy spaces* (MR3885157).
 -/
 
 @[expose] public noncomputable section
@@ -202,8 +212,8 @@ private lemma ae_comp_vs (hα : 0 < α) {p : ℝ → Prop} (h : ∀ᵐ σ, σ �
     have hev : ∀ᶠ y in 𝓝 σ, 0 < T y ∧ vs α (T y) = id y := by
       filter_upwards [Ioi_mem_nhds hσ] with y hy using ⟨hT0 y hy, hT y hy⟩
     have hc := continuousAt_of_strictMonoOn_comp (strictMonoOn_vs hα) continuousAt_id hev
-    exact hasDerivAt_of_comp_eventuallyEq hc (hasDerivAt_vs hα (hT0 σ hσ))
-      (vs'_pos hα (hT0 σ hσ)).ne' (hasDerivAt_id σ) (hev.mono fun y hy ↦ hy.2)
+    exact HasDerivAt.of_comp_left hc (hasDerivAt_vs hα (hT0 σ hσ)) (hasDerivAt_id σ)
+      (vs'_pos hα (hT0 σ hσ)).ne' (hev.mono fun y hy ↦ hy.2)
   set Z := {σ : ℝ | σ ∈ Ioi 0 ∧ ¬p σ}
   have hZ : volume Z = 0 := by
     refine measure_mono_null (fun σ hσ ↦ ?_) (ae_iff.1 h)
@@ -271,7 +281,7 @@ private lemma key_identity {c x r X R Y τ u p m S : ℝ} (hα : 0 < α) (hx : x
   field_simp
   ring
 
-/-- The pointwise inequality: here the comparison of Step 5 is used. -/
+/-- The pointwise inequality: here the comparison `betaDensity_sq_le` is used. -/
 private lemma pointwise (hα : 1 < α) {r u p : ℝ} (hr : 0 < r) :
     betaConst α / (8 * (α + 1)) * ((p * vE α r +
         u * (vE α r * (-2 * α * r * vx r + vm α r))) ^ 2 * r ^ (2 * α + 1)) ≤
@@ -340,9 +350,11 @@ private lemma pointwise (hα : 1 < α) {r u p : ℝ} (hr : 0 < r) :
   rw [hf]
   linarith
 
-private lemma continuous_vx : Continuous vx :=
-  (continuous_const.add (continuous_pow 2)).inv₀
+private lemma contDiff_vx : ContDiff ℝ 1 vx :=
+  (contDiff_const.add (contDiff_id.pow 2)).inv
     fun r ↦ (show (0 : ℝ) < 1 + r ^ 2 by positivity).ne'
+
+private lemma continuous_vx : Continuous vx := contDiff_vx.continuous
 
 private lemma contDiffOn_vs (hα : 0 < α) {ε R : ℝ} (hsub : Icc ε R ⊆ Ioi 0) :
     ContDiffOn ℝ 1 (vs α) (Icc ε R) := by
@@ -373,9 +385,7 @@ private lemma contDiffOn_vs (hα : 0 < α) {ε R : ℝ} (hsub : Icc ε R ⊆ Ioi
 private lemma contDiffOn_vQ (hα : 1 < α) {ε R : ℝ} (hsub : Icc ε R ⊆ Ioi 0) :
     ContDiffOn ℝ 1 (vQ α) (Icc ε R) := by
   have hα0 : 0 < α := by linarith
-  have cx : ContDiffOn ℝ 1 vx (Icc ε R) :=
-    ((contDiff_const.add (contDiff_id.pow 2)).inv
-      fun r ↦ (show (0 : ℝ) < 1 + r ^ 2 by positivity).ne').contDiffOn
+  have cx : ContDiffOn ℝ 1 vx (Icc ε R) := contDiff_vx.contDiffOn
   have cX : ContDiffOn ℝ 1 (fun r ↦ vx r ^ α) (Icc ε R) :=
     cx.rpow_const_of_le (by exact_mod_cast hα.le)
   have cR : ContDiffOn ℝ 1 (fun r : ℝ ↦ r ^ (2 * α + 1)) (Icc ε R) :=
@@ -412,199 +422,208 @@ private lemma tendsto_vQ_zero (hα : 0 < α) : Tendsto (vQ α) (𝓝 0) (𝓝 0)
   have h := c.tendsto
   rwa [h0] at h
 
+/-- A function which is Lipschitz away from `0` is locally Lipschitz on `(0, ∞)`. -/
+private lemma locallyLipschitzOn_of_forall_Ici {v : ℝ → ℝ}
+    (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε)) : LocallyLipschitzOn (Ioi 0) v :=
+  locallyLipschitzOn_Ioi_of_forall_Icc fun a _ ha ↦
+    (hL a ha).imp fun _ h ↦ h.mono Icc_subset_Ici_self
+
+/-- The density `σ' σ (1 + σ) v'(σ)²` of the Dirichlet integral in the variable `r`. -/
+private def radialDirichlet (α : ℝ) (v : ℝ → ℝ) (r : ℝ) : ℝ :=
+  vs' α r * (vs α r * (1 + vs α r) * deriv v (vs α r) ^ 2)
+
+/-- The density of the left side of the radial inequality in the variable `r`. -/
+private def radialEnergy (α : ℝ) (v : ℝ → ℝ) (r : ℝ) : ℝ :=
+  radialDirichlet α v r + α * (α - 2) / 4 * (vs' α r * v (vs α r) ^ 2)
+
+/-- The function `v(σ)² Q` whose derivative is added to `radialEnergy`. -/
+private def radialBoundary (α : ℝ) (v : ℝ → ℝ) (r : ℝ) : ℝ := v (vs α r) ^ 2 * vQ α r
+
+/-- Beyond the point `R` where `σ` leaves the support of `v`, everything vanishes. -/
+private lemma eq_zero_of_lt (hα : 0 < α) {v : ℝ → ℝ} {M₀ R r : ℝ} (hR : 0 < R)
+    (hRM : vs α R = M₀) (hzero : ∀ σ ≥ M₀, v σ = 0) (hr : R < r) :
+    v (vs α r) = 0 ∧ deriv v (vs α r) = 0 ∧ deriv (fun r ↦ v (vs α r) * vE α r) r = 0 := by
+  have hr0 := hR.trans hr
+  have hlt : M₀ < vs α r := hRM ▸ strictMonoOn_vs hα hR hr0 hr
+  refine ⟨hzero _ hlt.le, ?_, ?_⟩
+  · have : v =ᶠ[𝓝 (vs α r)] fun _ ↦ 0 := by
+      filter_upwards [Ioi_mem_nhds hlt] with σ hσ using hzero σ (le_of_lt hσ)
+    rw [this.deriv_eq, deriv_const]
+  · have : (fun r ↦ v (vs α r) * vE α r) =ᶠ[𝓝 r] fun _ ↦ 0 := by
+      filter_upwards [Ioi_mem_nhds hr] with y hy
+      have : M₀ < vs α y := hRM ▸ strictMonoOn_vs hα hR (hR.trans hy) hy
+      simp only [hzero _ this.le, zero_mul]
+    rw [this.deriv_eq, deriv_const]
+
+private lemma absolutelyContinuousOnInterval_radialBoundary (hα : 1 < α) {v : ℝ → ℝ}
+    (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε)) {ε R : ℝ} (hε : 0 < ε) (hεR : ε ≤ R) :
+    AbsolutelyContinuousOnInterval (radialBoundary α v) ε R := by
+  have hα0 : 0 < α := by linarith
+  have huI : uIcc ε R = Icc ε R := uIcc_of_le hεR
+  have hsub : Icc ε R ⊆ Ioi 0 := fun r hr ↦ hε.trans_le hr.1
+  have huac : AbsolutelyContinuousOnInterval (fun r ↦ v (vs α r)) ε R := by
+    obtain ⟨K, hK⟩ := hL (vs α ε) (vs_pos hα0 hε)
+    obtain ⟨K', hK'⟩ := (contDiffOn_vs hα0 hsub).exists_lipschitzOnWith one_ne_zero
+      (convex_Icc _ _) isCompact_Icc
+    have h : LipschitzOnWith (K * K') (fun r ↦ v (vs α r)) (Icc ε R) :=
+      hK.comp hK' fun r hr ↦ (strictMonoOn_vs hα0).monotoneOn hε (hsub hr) hr.1
+    rw [← huI] at h
+    exact h.absolutelyContinuousOnInterval
+  have hQac : AbsolutelyContinuousOnInterval (vQ α) ε R :=
+    (huI.symm ▸ contDiffOn_vQ hα hsub).absolutelyContinuousOnInterval
+  have : radialBoundary α v = fun r ↦ v (vs α r) * v (vs α r) * vQ α r := by
+    funext r; simp only [radialBoundary, sq]
+  rw [this]
+  exact (huac.fun_mul huac).fun_mul hQac
+
+/-- The pointwise inequality, almost everywhere. -/
+private lemma ae_transport_le (hα : 1 < α) {v : ℝ → ℝ}
+    (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε)) :
+    ∀ᵐ r, r ∈ Ioi 0 →
+      betaConst α / (8 * (α + 1)) *
+          (deriv (fun r ↦ v (vs α r) * vE α r) r ^ 2 * r ^ (2 * α + 1)) ≤
+        radialEnergy α v r + deriv (radialBoundary α v) r ∧
+      0 ≤ radialEnergy α v r + deriv (radialBoundary α v) r := by
+  have hα0 : 0 < α := by linarith
+  have hdiff : ∀ᵐ σ, σ ∈ Ioi (0 : ℝ) → DifferentiableAt ℝ v σ :=
+    LocallyLipschitzOn.ae_differentiableAt_of_mem (locallyLipschitzOn_of_forall_Ici hL)
+      isOpen_Ioi
+  filter_upwards [ae_comp_vs hα0 hdiff] with r hr (hr0 : 0 < r)
+  have dv := (hr hr0).hasDerivAt
+  set p := deriv v (vs α r) * vs' α r with hp
+  have du : HasDerivAt (fun r ↦ v (vs α r)) p r := dv.comp r (hasDerivAt_vs hα0 hr0)
+  have df := du.mul (hasDerivAt_vE hα0 hr0)
+  have dP := (du.pow 2).mul (hasDerivAt_vQ hα0 hr0)
+  have e1 : deriv (fun r ↦ v (vs α r) * vE α r) r =
+      p * vE α r + v (vs α r) * (vE α r * (-2 * α * r * vx r + vm α r)) := df.deriv
+  have e2 : deriv (radialBoundary α v) r =
+      2 * v (vs α r) * p * vQ α r + v (vs α r) ^ 2 * vQ' α r := by
+    refine dP.deriv.trans ?_
+    simp only [Pi.pow_apply]
+    push_cast
+    ring
+  have e3 : radialEnergy α v r = vs α r * (1 + vs α r) * p ^ 2 / vs' α r +
+      α * (α - 2) / 4 * (v (vs α r) ^ 2 * vs' α r) := by
+    have := (vs'_pos hα0 hr0).ne'
+    simp only [radialEnergy, radialDirichlet, hp]
+    field_simp
+  have h := pointwise hα (u := v (vs α r)) (p := p) hr0
+  rw [← e1, ← e2, ← e3] at h
+  refine ⟨h, le_trans ?_ h⟩
+  have := betaConst_pos hα0.le
+  have := Real.rpow_nonneg hr0.le (2 * α + 1)
+  positivity
+
+/-- The estimate on `(ε, R)`, with the boundary term at `ε`. -/
+private lemma lintegral_Ioo_transport_le (hα : 1 < α) {v : ℝ → ℝ}
+    (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε))
+    (hH : IntegrableOn (radialEnergy α v) (Ioi 0)) {ε R : ℝ} (hε : ε ∈ Ioo 0 R)
+    (hvR : v (vs α R) = 0) :
+    ∫⁻ r in Ioo ε R, ENNReal.ofReal (betaConst α / (8 * (α + 1)) *
+        (deriv (fun r ↦ v (vs α r) * vE α r) r ^ 2 * r ^ (2 * α + 1))) ≤
+      ENNReal.ofReal ((∫ r in ε..R, radialEnergy α v r) - radialBoundary α v ε) ∧
+    0 ≤ (∫ r in ε..R, radialEnergy α v r) - radialBoundary α v ε := by
+  set H := radialEnergy α v
+  set P := radialBoundary α v with hP
+  have hPac : AbsolutelyContinuousOnInterval P ε R :=
+    absolutelyContinuousOnInterval_radialBoundary hα hL hε.1 hε.2.le
+  have hP' := hPac.intervalIntegrable_deriv
+  have hHε : IntervalIntegrable H volume ε R :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le hε.2.le).2
+      (hH.mono_set fun r hr ↦ hε.1.trans hr.1)
+  have hFTC : ∫ r in ε..R, H r + deriv P r = (∫ r in ε..R, H r) - P ε := by
+    have hPR : P R = 0 := by simp [hP, radialBoundary, hvR]
+    rw [intervalIntegral.integral_add hHε hP', hPac.integral_deriv_eq_sub, hPR]
+    ring
+  have hae : ∀ᵐ r ∂volume.restrict (Ioo ε R),
+      betaConst α / (8 * (α + 1)) *
+          (deriv (fun r ↦ v (vs α r) * vE α r) r ^ 2 * r ^ (2 * α + 1)) ≤ H r + deriv P r ∧
+        0 ≤ H r + deriv P r := by
+    refine (ae_restrict_iff' measurableSet_Ioo).2 ?_
+    filter_upwards [ae_transport_le hα hL] with r h hr using h (hε.1.trans hr.1)
+  have hint : IntegrableOn (fun r ↦ H r + deriv P r) (Ioo ε R) :=
+    (intervalIntegrable_iff_integrableOn_Ioo_of_le hε.2.le).1 (hHε.add hP')
+  have hnn : 0 ≤ ∫ r in Ioo ε R, H r + deriv P r :=
+    integral_nonneg_of_ae (hae.mono fun r h ↦ h.2)
+  rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hε.2.le, hFTC] at hnn
+  refine ⟨?_, hnn⟩
+  refine (lintegral_mono_ae (hae.mono fun r h ↦ ENNReal.ofReal_le_ofReal h.1)).trans_eq ?_
+  rw [← ofReal_integral_eq_lintegral_ofReal hint (hae.mono fun r h ↦ h.2), ← hFTC,
+    intervalIntegral.integral_of_le hε.2.le, integral_Ioc_eq_integral_Ioo]
+
+/-- The boundary term at `ε` disappears as `ε → 0`. -/
+private lemma tendsto_integral_sub_radialBoundary (hα : 0 < α) {v : ℝ → ℝ} {C R : ℝ} (hR : 0 < R)
+    (h0 : ∀ σ > 0, 0 ≤ v σ) (hC : ∀ σ > 0, v σ ≤ C)
+    (hH : IntegrableOn (radialEnergy α v) (Ioi 0)) :
+    Tendsto (fun ε ↦ (∫ r in ε..R, radialEnergy α v r) - radialBoundary α v ε) (𝓝[>] 0)
+      (𝓝 (∫ r in (0 : ℝ)..R, radialEnergy α v r)) := by
+  have hHR : IntegrableOn (radialEnergy α v) (Icc 0 R) :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hR.le).1
+      ((intervalIntegrable_iff_integrableOn_Ioc_of_le hR.le).2 (hH.mono_set Ioc_subset_Ioi_self))
+  have hlim1 : Tendsto (fun ε ↦ ∫ r in ε..R, radialEnergy α v r) (𝓝[>] 0)
+      (𝓝 (∫ r in (0 : ℝ)..R, radialEnergy α v r)) := by
+    have h := intervalIntegral.continuousOn_primitive_interval_left (f := radialEnergy α v)
+      (a := 0) (b := R) (μ := volume) (by rwa [uIcc_of_le hR.le])
+    have := (h 0 left_mem_uIcc).tendsto
+    rw [uIcc_of_le hR.le] at this
+    refine this.mono_left (le_trans ?_ (nhdsWithin_mono 0 Ioc_subset_Icc_self))
+    rw [nhdsWithin_Ioc_eq_nhdsGT hR]
+  have hlim2 : Tendsto (radialBoundary α v) (𝓝[>] 0) (𝓝 0) := by
+    have hQ0 : Tendsto (vQ α) (𝓝[>] 0) (𝓝 0) :=
+      (tendsto_vQ_zero hα).mono_left nhdsWithin_le_nhds
+    refine squeeze_zero_norm' (a := fun ε ↦ C ^ 2 * ‖vQ α ε‖) ?_ ?_
+    · filter_upwards [self_mem_nhdsWithin] with ε hε
+      have hs := vs_pos hα (mem_Ioi.1 hε)
+      rw [radialBoundary, norm_mul, norm_pow, Real.norm_of_nonneg (h0 _ hs)]
+      exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (h0 _ hs) (hC _ hs) 2) (norm_nonneg _)
+    · simpa using hQ0.norm.const_mul (C ^ 2)
+  simpa using hlim1.sub hlim2
+
 /-- The main estimate: the Dirichlet integral of `f = (v ∘ σ) E` is bounded by the left side of
 the radial inequality. -/
 private lemma transport_bound (hα : 1 < α) {v : ℝ → ℝ} {M₀ R C : ℝ} (hR : 0 < R)
     (hRM : vs α R = M₀) (h0 : ∀ σ > 0, 0 ≤ v σ) (hC : ∀ σ > 0, v σ ≤ C)
     (hzero : ∀ σ ≥ M₀, v σ = 0) (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε))
-    (hF : IntegrableOn (fun r ↦ vs' α r *
-      (vs α r * (1 + vs α r) * deriv v (vs α r) ^ 2)) (Ioi 0))
+    (hF : IntegrableOn (radialDirichlet α v) (Ioi 0))
     (hG : IntegrableOn (fun r ↦ vs' α r * v (vs α r) ^ 2) (Ioi 0)) :
-    let I := (∫ r in Ioi 0, vs' α r * (vs α r * (1 + vs α r) * deriv v (vs α r) ^ 2)) +
+    let I := (∫ r in Ioi 0, radialDirichlet α v r) +
       α * (α - 2) / 4 * ∫ r in Ioi 0, vs' α r * v (vs α r) ^ 2
     0 ≤ I ∧ ∫⁻ r in Ioi 0, ENNReal.ofReal (betaConst α / (8 * (α + 1)) *
       (deriv (fun r ↦ v (vs α r) * vE α r) r ^ 2 * r ^ (2 * α + 1))) ≤ ENNReal.ofReal I := by
   intro I
   have hα0 : 0 < α := by linarith
-  set F := fun r ↦ vs' α r * (vs α r * (1 + vs α r) * deriv v (vs α r) ^ 2) with hFd
-  set G := fun r ↦ vs' α r * v (vs α r) ^ 2 with hGd
-  set H := fun r ↦ F r + α * (α - 2) / 4 * G r with hH
-  set u := fun r ↦ v (vs α r) with hu
-  set P := fun r ↦ u r ^ 2 * vQ α r with hP
   set k := fun r ↦ ENNReal.ofReal (betaConst α / (8 * (α + 1)) *
     (deriv (fun r ↦ v (vs α r) * vE α r) r ^ 2 * r ^ (2 * α + 1))) with hk
-  have hHi : IntegrableOn H (Ioi 0) := hF.add (hG.const_mul _)
-  have hmono := (strictMonoOn_vs hα0).monotoneOn
-  -- beyond `R` everything vanishes
-  have hbig : ∀ r > R, u r = 0 ∧ deriv v (vs α r) = 0 ∧
-      deriv (fun r ↦ v (vs α r) * vE α r) r = 0 := by
-    intro r hr
-    have hr0 := hR.trans hr
-    have hlt : M₀ < vs α r := hRM ▸ strictMonoOn_vs hα0 hR hr0 hr
-    refine ⟨hzero _ hlt.le, ?_, ?_⟩
-    · have : v =ᶠ[𝓝 (vs α r)] fun _ ↦ 0 := by
-        filter_upwards [Ioi_mem_nhds hlt] with σ hσ using hzero σ (le_of_lt hσ)
-      rw [this.deriv_eq, deriv_const]
-    · have : (fun r ↦ v (vs α r) * vE α r) =ᶠ[𝓝 r] fun _ ↦ 0 := by
-        filter_upwards [Ioi_mem_nhds hr] with y hy
-        have : M₀ < vs α y := hRM ▸ strictMonoOn_vs hα0 hR (hR.trans hy) hy
-        simp only [hzero _ this.le, zero_mul]
-      rw [this.deriv_eq, deriv_const]
-  have huR : u R = 0 := by
-    simp only [hu, hRM]
-    exact hzero _ le_rfl
-  have hHI : ∫ r in (0 : ℝ)..R, H r = I := by
-    have h : ∫ r in Ioi 0, H r = I := by
+  have hH : IntegrableOn (radialEnergy α v) (Ioi 0) := hF.add (hG.const_mul _)
+  have hbig := fun r (hr : R < r) ↦ eq_zero_of_lt hα0 hR hRM hzero hr
+  have hvR : v (vs α R) = 0 := hRM ▸ hzero _ le_rfl
+  have hHI : ∫ r in (0 : ℝ)..R, radialEnergy α v r = I := by
+    have h : ∫ r in Ioi 0, radialEnergy α v r = I := by
+      simp only [radialEnergy]
       rw [integral_add hF (hG.const_mul _), integral_const_mul]
     rw [← h, intervalIntegral.integral_of_le hR.le]
     refine (setIntegral_eq_of_subset_of_forall_sdiff_eq_zero measurableSet_Ioi
       Ioc_subset_Ioi_self fun r hr ↦ ?_).symm
     have hrR : R < r := lt_of_not_ge fun h ↦ hr.2 ⟨hr.1, h⟩
-    have h1 := (hbig r hrR).1
-    simp only [hu] at h1
-    simp only [hH, hFd, hGd, h1, (hbig r hrR).2.1]
+    simp only [radialEnergy, radialDirichlet, (hbig r hrR).1, (hbig r hrR).2.1]
     ring
-  -- differentiability of `u`
-  have hdiff : ∀ᵐ σ, σ ∈ Ioi (0 : ℝ) → DifferentiableAt ℝ v σ := by
-    have key : ∀ n : ℕ, ∀ᵐ σ, σ ∈ Ioi (1 / (n + 1) : ℝ) → DifferentiableAt ℝ v σ := by
-      intro n
-      obtain ⟨K, hK⟩ := hL (1 / (n + 1)) (by positivity)
-      filter_upwards [hK.ae_differentiableWithinAt_of_mem (μ := volume)] with σ hσ hσI
-      exact (hσ (mem_Ici.2 (le_of_lt hσI))).differentiableAt (Ici_mem_nhds hσI)
-    filter_upwards [ae_all_iff.2 key] with σ hσ hσ0
-    obtain ⟨n, hn⟩ := exists_nat_one_div_lt (show (0 : ℝ) < σ from hσ0)
-    exact hσ n hn
-  have hdiff' := ae_comp_vs hα0 hdiff
-  -- the estimate on `(ε, R)`
-  have hstep : ∀ ε ∈ Ioo 0 R,
-      ∫⁻ r in Ioo ε R, k r ≤ ENNReal.ofReal ((∫ r in ε..R, H r) - P ε) ∧
-        0 ≤ (∫ r in ε..R, H r) - P ε := by
-    intro ε hε
-    have huI : uIcc ε R = Icc ε R := uIcc_of_le hε.2.le
-    have hsub : Icc ε R ⊆ Ioi 0 := fun r hr ↦ hε.1.trans_le hr.1
-    have hQc : ContDiffOn ℝ 1 (vs α) (Icc ε R) := contDiffOn_vs hα0 hsub
-    have huac : AbsolutelyContinuousOnInterval u ε R := by
-      obtain ⟨K, hK⟩ := hL (vs α ε) (vs_pos hα0 hε.1)
-      obtain ⟨K', hK'⟩ := hQc.exists_lipschitzOnWith one_ne_zero (convex_Icc _ _) isCompact_Icc
-      have h : LipschitzOnWith (K * K') u (Icc ε R) := hK.comp hK' fun r hr ↦
-        hmono hε.1 (hsub hr) hr.1
-      rw [← huI] at h
-      exact h.absolutelyContinuousOnInterval
-    have hQac : AbsolutelyContinuousOnInterval (vQ α) ε R := by
-      have h : ContDiffOn ℝ 1 (vQ α) (Icc ε R) := contDiffOn_vQ hα hsub
-      obtain ⟨K, hK⟩ := h.exists_lipschitzOnWith one_ne_zero (convex_Icc _ _) isCompact_Icc
-      rw [← huI] at hK
-      exact hK.absolutelyContinuousOnInterval
-    have hPac : AbsolutelyContinuousOnInterval P ε R := by
-      have : P = fun r ↦ u r * u r * vQ α r := by
-        funext r; simp only [hP, sq]
-      rw [this]
-      exact (huac.fun_mul huac).fun_mul hQac
-    have hP' := hPac.intervalIntegrable_deriv
-    have hHε : IntervalIntegrable H volume ε R :=
-      (intervalIntegrable_iff_integrableOn_Ioc_of_le hε.2.le).2
-        (hHi.mono_set fun r hr ↦ hε.1.trans hr.1)
-    have hFTC : ∫ r in ε..R, H r + deriv P r = (∫ r in ε..R, H r) - P ε := by
-      have hPR : P R = 0 := by simp only [hP, huR]; ring
-      rw [intervalIntegral.integral_add hHε hP', hPac.integral_deriv_eq_sub, hPR]
-      ring
-    have hae : ∀ᵐ r ∂volume.restrict (Ioo ε R),
-        k r ≤ ENNReal.ofReal (H r + deriv P r) ∧ 0 ≤ H r + deriv P r := by
-      refine (ae_restrict_iff' measurableSet_Ioo).2 ?_
-      filter_upwards [hdiff'] with r hr hrI
-      have hr0 : 0 < r := hε.1.trans hrI.1
-      have dv := (hr hr0).hasDerivAt
-      set p := deriv v (vs α r) * vs' α r with hp
-      have du : HasDerivAt u p r := dv.comp r (hasDerivAt_vs hα0 hr0)
-      have df := du.mul (hasDerivAt_vE hα0 hr0)
-      have dP := (du.pow 2).mul (hasDerivAt_vQ hα0 hr0)
-      have e1 : deriv (fun r ↦ v (vs α r) * vE α r) r =
-          p * vE α r + u r * (vE α r * (-2 * α * r * vx r + vm α r)) := df.deriv
-      have e2 : deriv P r = 2 * u r * p * vQ α r + u r ^ 2 * vQ' α r := by
-        refine dP.deriv.trans ?_
-        simp only [Pi.pow_apply]
-        push_cast
-        ring
-      have e3 : H r = vs α r * (1 + vs α r) * p ^ 2 / vs' α r +
-          α * (α - 2) / 4 * (u r ^ 2 * vs' α r) := by
-        have := (vs'_pos hα0 hr0).ne'
-        simp only [hH, hFd, hGd, hp, hu]
-        field_simp
-      have h := pointwise hα (u := u r) (p := p) hr0
-      rw [← e1, ← e2, ← e3] at h
-      refine ⟨ENNReal.ofReal_le_ofReal h, le_trans ?_ h⟩
-      have := betaConst_pos hα0.le
-      have := Real.rpow_nonneg hr0.le (2 * α + 1)
-      positivity
-    have hint : IntegrableOn (fun r ↦ H r + deriv P r) (Ioo ε R) :=
-      (intervalIntegrable_iff_integrableOn_Ioo_of_le hε.2.le).1 (hHε.add hP')
-    have hnn : 0 ≤ ∫ r in Ioo ε R, H r + deriv P r :=
-      integral_nonneg_of_ae (hae.mono fun r h ↦ h.2)
-    rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hε.2.le, hFTC] at hnn
-    refine ⟨?_, hnn⟩
-    refine (lintegral_mono_ae (hae.mono fun r h ↦ h.1)).trans_eq ?_
-    rw [← ofReal_integral_eq_lintegral_ofReal hint (hae.mono fun r h ↦ h.2), ← hFTC,
-      intervalIntegral.integral_of_le hε.2.le, integral_Ioc_eq_integral_Ioo]
-  -- let `ε → 0`
-  set e : ℕ → ℝ := fun n ↦ R / (n + 2) with he
-  have heI : ∀ n, e n ∈ Ioo 0 R := by
-    intro n
-    have : (0 : ℝ) ≤ n := Nat.cast_nonneg n
-    refine ⟨div_pos hR (by positivity), ?_⟩
-    simp only [he]
-    rw [div_lt_iff₀ (by positivity)]
-    nlinarith
-  have he0 : Tendsto e atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop)
-  have heW : Tendsto e atTop (𝓝[Icc 0 R] 0) :=
-    tendsto_nhdsWithin_iff.2 ⟨he0, Eventually.of_forall fun n ↦
-      Ioo_subset_Icc_self (heI n)⟩
-  have hHR : IntervalIntegrable H volume 0 R :=
-    (intervalIntegrable_iff_integrableOn_Ioc_of_le hR.le).2 (hHi.mono_set Ioc_subset_Ioi_self)
-  have hlim1 : Tendsto (fun n ↦ ∫ r in e n..R, H r) atTop (𝓝 I) := by
-    have h := intervalIntegral.continuousOn_primitive_interval_left (f := H) (a := 0) (b := R)
-      (μ := volume) (by
-        rw [uIcc_of_le hR.le]
-        exact (intervalIntegrable_iff_integrableOn_Icc_of_le hR.le).1 hHR)
-    have := (h 0 left_mem_uIcc).tendsto
-    rw [uIcc_of_le hR.le, hHI] at this
-    exact this.comp heW
-  have hlim2 : Tendsto (fun n ↦ P (e n)) atTop (𝓝 0) := by
-    have hQ0 : Tendsto (fun n ↦ vQ α (e n)) atTop (𝓝 0) := (tendsto_vQ_zero hα0).comp he0
-    refine squeeze_zero_norm (a := fun n ↦ C ^ 2 * ‖vQ α (e n)‖) (fun n ↦ ?_) ?_
-    · have hs := vs_pos hα0 (heI n).1
-      rw [hP, norm_mul, norm_pow, Real.norm_of_nonneg (h0 _ hs)]
-      exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (h0 _ hs) (hC _ hs) 2) (norm_nonneg _)
-    · simpa using hQ0.norm.const_mul (C ^ 2)
-  have hlim := hlim1.sub hlim2
-  rw [sub_zero] at hlim
-  have hanti : Antitone e := by
-    intro a b hab
-    simp only [he]
-    gcongr
-  have hmonoI : Monotone fun n ↦ Ioo (e n) R := fun a b hab ↦ Ioo_subset_Ioo_left (hanti hab)
-  have hbound : ∀ n, ∫⁻ r in Ioo (e n) R, k r ≤ ENNReal.ofReal I := fun n ↦
-    ge_of_tendsto (ENNReal.tendsto_ofReal hlim) (by
-      filter_upwards [eventually_ge_atTop n] with m hm
-      exact (lintegral_mono_set (hmonoI hm)).trans (hstep _ (heI m)).1)
-  have hU : Ioo 0 R = ⋃ n, Ioo (e n) R := by
-    refine Subset.antisymm (fun r hr ↦ ?_) (iUnion_subset fun n ↦ Ioo_subset_Ioo_left (heI n).1.le)
-    obtain ⟨n, hn⟩ := (he0.eventually_lt_const hr.1).exists
-    exact mem_iUnion.2 ⟨n, hn, hr.2⟩
-  refine ⟨?_, ?_⟩
-  · exact ge_of_tendsto hlim (Eventually.of_forall fun n ↦ (hstep _ (heI n)).2)
-  · have hsplit : ∫⁻ r in Ioi 0, k r = ∫⁻ r in Ioo 0 R, k r := by
-      rw [← Ioo_union_Ici_eq_Ioi hR, lintegral_union measurableSet_Ici
-        (disjoint_left.2 fun r h h' ↦ (h.2.trans_le h').false)]
-      have : ∫⁻ r in Ici R, k r = 0 := by
-        rw [setLIntegral_congr Ioi_ae_eq_Ici.symm]
-        refine setLIntegral_eq_zero measurableSet_Ioi fun r hr ↦ ?_
-        simp only [hk, (hbig r hr).2.2]
-        simp
-      rw [this, add_zero]
-    change ∫⁻ r in Ioi 0, k r ≤ _
-    rw [hsplit, hU, setLIntegral_iUnion_of_directed _ hmonoI.directed_le]
-    exact iSup_le hbound
+  have hlim := tendsto_integral_sub_radialBoundary hα0 hR h0 hC hH
+  rw [hHI] at hlim
+  have hstep := fun ε (hε : ε ∈ Ioo 0 R) ↦ lintegral_Ioo_transport_le hα hL hH hε hvR
+  have hev : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ε ∈ Ioo 0 R := Ioo_mem_nhdsGT hR
+  refine ⟨ge_of_tendsto hlim (hev.mono fun ε hε ↦ (hstep ε hε).2), ?_⟩
+  have hIoo : ∫⁻ r in Ioo 0 R, k r ≤ ENNReal.ofReal I := by
+    refine setLIntegral_Ioo_le_of_forall_Ioo hR fun ε hε ↦
+      ge_of_tendsto (ENNReal.tendsto_ofReal hlim) ?_
+    filter_upwards [hev, Ioo_mem_nhdsGT hε.1] with δ hδ hδε
+    exact (lintegral_mono_set (Ioo_subset_Ioo_left hδε.2.le)).trans (hstep δ hδ).1
+  have hIci : ∫⁻ r in Ici R, k r = 0 := by
+    rw [setLIntegral_congr Ioi_ae_eq_Ici.symm]
+    refine setLIntegral_eq_zero measurableSet_Ioi fun r hr ↦ ?_
+    simp [hk, (hbig r hr).2.2]
+  change ∫⁻ r in Ioi 0, k r ≤ _
+  rwa [← Ioo_union_Ici_eq_Ioi hR, lintegral_union measurableSet_Ici
+    (disjoint_left.2 fun r h h' ↦ (h.2.trans_le h').false), hIci, add_zero]
 
 /-- A nonzero antitone function vanishing far away has a last point of positivity. -/
 private lemma exists_support_end {v : ℝ → ℝ} {M : ℝ} (hv : AntitoneOn v (Ioi 0))
@@ -664,9 +683,7 @@ private lemma lipschitz_comp_vs (hα : 1 < α) {v : ℝ → ℝ} {C : ℝ} (h0 :
   have hu : LipschitzOnWith (K * K₁) (fun r ↦ v (vs α r)) (Icc a b) := hK.comp hK₁
     fun r hr ↦ (strictMonoOn_vs hα0).monotoneOn ha (hsub hr) hr.1
   have hEc : ContDiffOn ℝ 1 (vE α) (Icc a b) := by
-    have cx : ContDiffOn ℝ 1 vx (Icc a b) :=
-      ((contDiff_const.add (contDiff_id.pow 2)).inv
-        fun r ↦ (show (0 : ℝ) < 1 + r ^ 2 by positivity).ne').contDiffOn
+    have cx : ContDiffOn ℝ 1 vx (Icc a b) := contDiff_vx.contDiffOn
     have ct : ContDiffOn ℝ 1 (vt α) (Icc a b) := by
       have h : ContDiffOn ℝ 1 (fun r ↦ (vs α r + 1)⁻¹) (Icc a b) :=
         ((contDiffOn_vs hα0 hsub).add contDiffOn_const).inv fun r hr ↦
@@ -724,6 +741,111 @@ private lemma integral_rpow_comp_vs (hα : 0 < α) {v : ℝ → ℝ} {R : ℝ}
   have : f r = 0 := hfzero r hrR.le
   rw [this, Real.zero_rpow hs.ne', zero_mul]
 
+/-! ### Integrals in the variable `r` -/
+
+private lemma abs_vs' (hα : 0 < α) {r : ℝ} (hr : 0 < r) : |vs' α r| = vs' α r :=
+  abs_of_pos (vs'_pos hα hr)
+
+private lemma integral_comp_vs (hα : 0 < α) (g : ℝ → ℝ) :
+    ∫ σ in Ioi 0, g σ = ∫ r in Ioi 0, vs' α r * g (vs α r) := by
+  have h := integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi
+    (fun r (hr : 0 < r) ↦ (hasDerivAt_vs hα hr).hasDerivWithinAt) (strictMonoOn_vs hα).injOn g
+  rw [image_vs hα] at h
+  exact h.trans (setIntegral_congr_fun measurableSet_Ioi fun r hr ↦ by
+    simp only [abs_vs' hα hr, smul_eq_mul])
+
+private lemma lintegral_comp_vs (hα : 0 < α) (g : ℝ → ℝ) :
+    ∫⁻ σ in Ioi 0, ENNReal.ofReal (g σ) =
+      ∫⁻ r in Ioi 0, ENNReal.ofReal (vs' α r * g (vs α r)) := by
+  have h := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioi
+    (fun r (hr : 0 < r) ↦ (hasDerivAt_vs hα hr).hasDerivWithinAt) (strictMonoOn_vs hα).injOn
+    fun σ ↦ ENNReal.ofReal (g σ)
+  rw [image_vs hα] at h
+  exact h.trans (setLIntegral_congr_fun measurableSet_Ioi fun r (hr : 0 < r) ↦ by
+    simp only [abs_vs' hα hr, ← ENNReal.ofReal_mul (vs'_pos hα hr).le])
+
+private lemma integrableOn_comp_vs (hα : 0 < α) {g : ℝ → ℝ} (hg : IntegrableOn g (Ioi 0)) :
+    IntegrableOn (fun r ↦ vs' α r * g (vs α r)) (Ioi 0) := by
+  have h := integrableOn_image_iff_integrableOn_abs_deriv_smul measurableSet_Ioi
+    (fun r (hr : 0 < r) ↦ (hasDerivAt_vs hα hr).hasDerivWithinAt) (strictMonoOn_vs hα).injOn g
+  rw [image_vs hα] at h
+  exact (h.1 hg).congr_fun (fun r hr ↦ by simp only [abs_vs' hα hr, smul_eq_mul])
+    measurableSet_Ioi
+
+private lemma measurable_radialDirichlet (hα : 0 < α) (v : ℝ → ℝ) :
+    Measurable (radialDirichlet α v) := by
+  have ct : Measurable (vt α) := (continuous_vt hα).measurable
+  have hvs : Measurable (vs α) := ct.inv.sub measurable_const
+  have hvs' : Measurable (vs' α) := by
+    have cx : Measurable vx := continuous_vx.measurable
+    have cY : Measurable fun r ↦ betaCDF α (vx r) :=
+      (continuous_betaCDF hα.le).measurable.comp cx
+    have cm : Measurable (vm α) :=
+      (((measurable_const.mul ((cx.pow_const α).pow_const 2)).mul
+        (measurable_id.pow_const _)).mul (cx.pow_const 2)).div cY
+    exact (cm.const_mul 2).div (ct.const_mul α)
+  exact hvs'.mul ((hvs.mul (measurable_const.add hvs)).mul
+    (((measurable_deriv v).comp hvs).pow_const 2))
+
+/-- A finite Dirichlet integral in the variable `r`. -/
+private lemma radialDirichlet_of_ne_top (hα : 0 < α) {v : ℝ → ℝ}
+    (hD : ∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2) ≠ ∞) :
+    IntegrableOn (radialDirichlet α v) (Ioi 0) ∧
+      (∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2)).toReal =
+        ∫ r in Ioi 0, radialDirichlet α v r := by
+  have hF0 : 0 ≤ᵐ[volume.restrict (Ioi 0)] radialDirichlet α v := by
+    refine (ae_restrict_iff' measurableSet_Ioi).2 (ae_of_all _ fun r (hr : 0 < r) ↦ ?_)
+    have := vs'_pos hα hr
+    have := vs_pos hα hr
+    simp only [Pi.zero_apply, radialDirichlet]
+    positivity
+  have hDF : ∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2) =
+      ∫⁻ r in Ioi 0, ENNReal.ofReal (radialDirichlet α v r) :=
+    lintegral_comp_vs hα fun σ ↦ σ * (1 + σ) * deriv v σ ^ 2
+  have hm := (measurable_radialDirichlet hα v).aestronglyMeasurable
+    (μ := volume.restrict (Ioi 0))
+  exact ⟨(lintegral_ofReal_ne_top_iff_integrable hm hF0).1 (hDF ▸ hD),
+    by rw [hDF, integral_eq_lintegral_of_nonneg_ae hF0 hm]⟩
+
+private lemma integrableOn_sq_of_support {v : ℝ → ℝ} {M₀ C : ℝ} (hM₀ : 0 < M₀)
+    (h0 : ∀ σ > 0, 0 ≤ v σ) (hC : ∀ σ > 0, v σ ≤ C) (hvc : ContinuousOn v (Ioi 0))
+    (hzero : ∀ σ > M₀, v σ = 0) : IntegrableOn (fun σ ↦ v σ ^ 2) (Ioi 0) := by
+  rw [← Ioc_union_Ioi_eq_Ioi hM₀.le]
+  refine IntegrableOn.union ?_ ?_
+  · refine IntegrableOn.of_bound (by simp)
+      (((hvc.mono Ioc_subset_Ioi_self).pow 2).aestronglyMeasurable measurableSet_Ioc)
+      (C ^ 2) ((ae_restrict_iff' measurableSet_Ioc).2 (ae_of_all _ fun σ hσ ↦ ?_))
+    rw [norm_pow, Real.norm_of_nonneg (h0 σ hσ.1)]
+    exact pow_le_pow_left₀ (h0 σ hσ.1) (hC σ hσ.1) 2
+  · refine integrableOn_zero.congr_fun (fun σ hσ ↦ ?_) measurableSet_Ioi
+    simp only [hzero σ hσ, zero_pow two_ne_zero]
+
+/-- The constants of the two inequalities agree. -/
+private lemma constant_identity (hα : 0 < α) {A Z : ℝ} (hA : 0 ≤ A) (hZ : 0 < Z)
+    (hcZ : 2 * betaConst α * Z = 1) :
+    α / 4 * (2 * betaConst α * A) ^ (α / (α + 1)) =
+      betaConst α / (8 * (α + 1)) * ((2 * α + 2) * (2 * α + 2 - 2) * Z ^ (2 / (2 * α + 2)) *
+        A ^ ((2 * α + 2 - 2) / (2 * α + 2))) := by
+  have hZc : 2 * betaConst α = Z⁻¹ := eq_inv_of_mul_eq_one_left hcZ
+  have hexp : (2 * α + 2 - 2) / (2 * α + 2) = α / (α + 1) := by
+    rw [show 2 * α + 2 - 2 = 2 * α by ring, show 2 * α + 2 = 2 * (α + 1) by ring]
+    exact mul_div_mul_left _ _ two_ne_zero
+  have hZe : Z ^ (2 / (2 * α + 2)) = Z * (Z ^ (α / (α + 1)))⁻¹ := by
+    have h : 2 / (2 * α + 2) = 1 - α / (α + 1) := by
+      have : α + 1 ≠ 0 := by positivity
+      field_simp
+      ring
+    rw [h, Real.rpow_sub hZ, Real.rpow_one, div_eq_mul_inv]
+  have hKc : betaConst α / (8 * (α + 1)) = Z⁻¹ / (16 * (α + 1)) := by
+    rw [← hZc, show 16 * (α + 1) = 2 * (8 * (α + 1)) by ring,
+      mul_div_mul_left _ _ two_ne_zero]
+  rw [hZc, hexp, hZe, hKc, Real.mul_rpow (inv_nonneg.2 hZ.le) hA, Real.inv_rpow hZ.le]
+  have := (Real.rpow_pos_of_pos hZ (α / (α + 1))).ne'
+  have : α + 1 ≠ 0 := by positivity
+  have := hZ.ne'
+  field_simp
+  ring
+
 /-- `radial_sobolev` for a function which is not zero. -/
 private lemma radial_of_ne_zero (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv : AntitoneOn v (Ioi 0))
     (h0 : ∀ σ > 0, 0 ≤ v σ) (hC : ∀ σ > 0, v σ ≤ C) (hM : ∀ σ ≥ M, v σ = 0)
@@ -735,76 +857,12 @@ private lemma radial_of_ne_zero (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv
         α * (α - 2) / 4 * ∫ σ in Ioi 0, v σ ^ 2 := by
   have hα0 : 0 < α := by linarith
   set s := 2 * (α + 1) / α with hsd
-  have : 0 < s := div_pos (by linarith) hα0
-  have hc := betaConst_pos hα0.le
-  have hvc : ContinuousOn v (Ioi 0) := fun σ (hσ : 0 < σ) ↦ by
-    obtain ⟨K, hK⟩ := hL (σ / 2) (half_pos hσ)
-    exact (hK.continuousOn.continuousAt (Ici_mem_nhds (by linarith))).continuousWithinAt
+  have hvc : ContinuousOn v (Ioi 0) := (locallyLipschitzOn_of_forall_Ici hL).continuousOn
   obtain ⟨M₀, hM₀, hpos, hzero', hzero⟩ := exists_support_end hv h0 hM hvc hz
   obtain ⟨R, hR, hRM⟩ := exists_vs_eq hα0 hM₀
-  -- change of variables
-  have hder : ∀ r ∈ Ioi (0 : ℝ), HasDerivWithinAt (vs α) (vs' α r) (Ioi 0) r := fun r hr ↦
-    (hasDerivAt_vs hα0 hr).hasDerivWithinAt
-  have hinj := (strictMonoOn_vs hα0).injOn
-  have habs : ∀ r ∈ Ioi (0 : ℝ), |vs' α r| = vs' α r := fun r hr ↦
-    abs_of_pos (vs'_pos hα0 hr)
-  have hcv : ∀ g : ℝ → ℝ, ∫ σ in Ioi 0, g σ = ∫ r in Ioi 0, vs' α r * g (vs α r) := by
-    intro g
-    have h := integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi hder hinj g
-    rw [image_vs hα0] at h
-    exact h.trans (setIntegral_congr_fun measurableSet_Ioi fun r hr ↦ by
-      simp only [habs r hr, smul_eq_mul])
-  have hvsm : Measurable (vs α) :=
-    ((continuous_vt hα0).measurable.inv).sub measurable_const
-  have hvs'm : Measurable (vs' α) := by
-    have cx : Measurable vx := continuous_vx.measurable
-    have cY : Measurable fun r ↦ betaCDF α (vx r) :=
-      (continuous_betaCDF hα0.le).measurable.comp cx
-    have cm : Measurable (vm α) :=
-      (((measurable_const.mul ((cx.pow_const α).pow_const 2)).mul
-        (measurable_id.pow_const _)).mul (cx.pow_const 2)).div cY
-    exact (cm.const_mul 2).div ((continuous_vt hα0).measurable.const_mul α)
-  -- the Dirichlet integral
-  set F := fun r ↦ vs' α r * (vs α r * (1 + vs α r) * deriv v (vs α r) ^ 2) with hFd
-  have hF0 : ∀ r ∈ Ioi (0 : ℝ), 0 ≤ F r := fun r hr ↦ by
-    have := vs'_pos hα0 hr
-    have := vs_pos hα0 hr
-    simp only [hFd]
-    positivity
-  have hDF : ∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2) =
-      ∫⁻ r in Ioi 0, ENNReal.ofReal (F r) := by
-    have h := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioi hder hinj
-      fun σ ↦ ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2)
-    rw [image_vs hα0] at h
-    exact h.trans (setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ by
-      simp only [habs r hr, hFd, ← ENNReal.ofReal_mul (vs'_pos hα0 hr).le])
-  have hFm : Measurable F :=
-    hvs'm.mul ((hvsm.mul (measurable_const.add hvsm)).mul
-      (((measurable_deriv v).comp hvsm).pow_const 2))
-  have hF0ae : 0 ≤ᵐ[volume.restrict (Ioi 0)] F :=
-    (ae_restrict_iff' measurableSet_Ioi).2 (ae_of_all _ hF0)
-  have hFi : IntegrableOn F (Ioi 0) :=
-    (lintegral_ofReal_ne_top_iff_integrable hFm.aestronglyMeasurable hF0ae).1 (hDF ▸ hD)
-  have hDval : (∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2)).toReal =
-      ∫ r in Ioi 0, F r := by
-    rw [hDF, integral_eq_lintegral_of_nonneg_ae hF0ae hFm.aestronglyMeasurable]
-  -- the integral of `v²`
-  have hv2 : IntegrableOn (fun σ ↦ v σ ^ 2) (Ioi 0) := by
-    rw [← Ioc_union_Ioi_eq_Ioi hM₀.le]
-    refine IntegrableOn.union ?_ ?_
-    · refine IntegrableOn.of_bound (by simp)
-        (((hvc.mono Ioc_subset_Ioi_self).pow 2).aestronglyMeasurable measurableSet_Ioc)
-        (C ^ 2) ((ae_restrict_iff' measurableSet_Ioc).2 (ae_of_all _ fun σ hσ ↦ ?_))
-      rw [norm_pow, Real.norm_of_nonneg (h0 σ hσ.1)]
-      exact pow_le_pow_left₀ (h0 σ hσ.1) (hC σ hσ.1) 2
-    · refine integrableOn_zero.congr_fun (fun σ hσ ↦ ?_) measurableSet_Ioi
-      simp only [hzero' σ hσ, zero_pow two_ne_zero]
-  have hGi : IntegrableOn (fun r ↦ vs' α r * v (vs α r) ^ 2) (Ioi 0) := by
-    have h := integrableOn_image_iff_integrableOn_abs_deriv_smul measurableSet_Ioi hder hinj
-      fun σ ↦ v σ ^ 2
-    rw [image_vs hα0] at h
-    exact (h.1 hv2).congr_fun (fun r hr ↦ by simp only [habs r hr, smul_eq_mul])
-      measurableSet_Ioi
+  obtain ⟨hFi, hDval⟩ := radialDirichlet_of_ne_top hα0 hD
+  have hGi : IntegrableOn (fun r ↦ vs' α r * v (vs α r) ^ 2) (Ioi 0) :=
+    integrableOn_comp_vs hα0 (integrableOn_sq_of_support hM₀ h0 hC hvc hzero')
   -- the function `f`
   set f := fun r ↦ v (vs α r) * vE α r with hfd
   have hlt : ∀ r ∈ Ioo 0 R, vs α r < M₀ := fun r hr ↦ hRM ▸ strictMonoOn_vs hα0 hr.1 hR hr.2
@@ -821,15 +879,13 @@ private lemma radial_of_ne_zero (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv
     · exact mul_le_mul (hC _ (vs_pos hα0 hr)) (vE_le hα0 hR ⟨hr, h.le⟩) (vE_pos hα0 hr).le hC0
     · rw [hfzero r h]
       exact mul_nonneg hC0 (Real.rpow_nonneg (vt_mem hα0 hR).1.le _)
-  have hfL : ∀ a b, 0 < a → ∃ K, LipschitzOnWith K f (Icc a b) :=
-    lipschitz_comp_vs hα h0 hC hL
   -- the two inequalities
   have hN : (2 : ℝ) < 2 * α + 2 := by linarith
-  have hbliss := bliss_sobolev hN hR hfpos hfzero hfB hfL
+  have hbliss := bliss_sobolev hN hR hfpos hfzero hfB (lipschitz_comp_vs hα h0 hC hL)
   obtain ⟨hI, htr⟩ := transport_bound hα hR hRM h0 hC hzero hL hFi hGi
-  rw [← hcv fun σ ↦ v σ ^ 2, ← hFd] at hI htr
-  set I := (∫ r in Ioi 0, F r) + α * (α - 2) / 4 * ∫ σ in Ioi 0, v σ ^ 2 with hId
-  rw [hDval, ← hId]
+  rw [← integral_comp_vs hα0 fun σ ↦ v σ ^ 2] at hI htr
+  rw [hDval]
+  set I := (∫ r in Ioi 0, radialDirichlet α v r) + α * (α - 2) / 4 * ∫ σ in Ioi 0, v σ ^ 2
   set Z := blissMass (2 * α + 2)
   have hZ0 : 0 < Z := blissMass_pos (by linarith)
   set A := ∫ r in (0 : ℝ)..R, f r ^ (2 * (2 * α + 2) / (2 * α + 2 - 2)) *
@@ -844,11 +900,11 @@ private lemma radial_of_ne_zero (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv
     refine (ae_restrict_iff' measurableSet_Ioo).2 (ae_of_all _ fun r hr ↦ ?_)
     exact mul_nonneg (Real.rpow_nonneg (hfpos r hr).le _) (Real.rpow_nonneg hr.1.le _)
   have hvs : α * ∫ σ in Ioi 0, v σ ^ s = 2 * betaConst α * A := by
-    rw [hcv fun σ ↦ v σ ^ s, hA, hsN, hN1]
+    rw [integral_comp_vs hα0 fun σ ↦ v σ ^ s, hA, hsN, hN1]
     exact integral_rpow_comp_vs hα0 h0 hR.le hfzero
   -- conclusion
-  set K := betaConst α / (8 * (α + 1)) with hK
-  have hK0 : 0 < K := div_pos hc (by linarith)
+  set K := betaConst α / (8 * (α + 1))
+  have hK0 : 0 < K := div_pos (betaConst_pos hα0.le) (by linarith)
   have h1 : ENNReal.ofReal (K * ((2 * α + 2) * (2 * α + 2 - 2) * Z ^ (2 / (2 * α + 2)) *
       A ^ ((2 * α + 2 - 2) / (2 * α + 2)))) ≤ ENNReal.ofReal I := by
     rw [ENNReal.ofReal_mul hK0.le]
@@ -857,30 +913,13 @@ private lemma radial_of_ne_zero (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv
     refine le_trans (le_of_eq (lintegral_congr fun r ↦ ?_)) htr
     rw [← ENNReal.ofReal_mul hK0.le, hN1]
   rw [ENNReal.ofReal_le_ofReal_iff hI] at h1
-  refine le_trans (le_of_eq ?_) h1
-  have hZc : 2 * betaConst α = Z⁻¹ :=
-    eq_inv_of_mul_eq_one_left (two_betaConst_mul_blissMass hα0)
-  have hexp : (2 * α + 2 - 2) / (2 * α + 2) = α / (α + 1) := by
-    rw [show 2 * α + 2 - 2 = 2 * α by ring, show 2 * α + 2 = 2 * (α + 1) by ring]
-    exact mul_div_mul_left _ _ two_ne_zero
-  have hZe : Z ^ (2 / (2 * α + 2)) = Z * (Z ^ (α / (α + 1)))⁻¹ := by
-    have h : 2 / (2 * α + 2) = 1 - α / (α + 1) := by
-      have : α + 1 ≠ 0 := by positivity
-      field_simp
-      ring
-    rw [h, Real.rpow_sub hZ0, Real.rpow_one, div_eq_mul_inv]
-  have hKc : K = Z⁻¹ / (16 * (α + 1)) := by
-    rw [hK, ← hZc, show 16 * (α + 1) = 2 * (8 * (α + 1)) by ring,
-      mul_div_mul_left _ _ two_ne_zero]
-  rw [hvs, hZc, hexp, hZe, hKc, Real.mul_rpow (inv_nonneg.2 hZ0.le) hA0, Real.inv_rpow hZ0.le]
-  have := (Real.rpow_pos_of_pos hZ0 (α / (α + 1))).ne'
-  have : α + 1 ≠ 0 := by positivity
-  have := hZ0.ne'
-  field_simp
-  ring
+  rw [hvs, constant_identity hα0 hA0 hZ0 (two_betaConst_mul_blissMass hα0)]
+  exact h1
 
-/-- The sharp inequality (S) of the hyperbolic plane for radial decreasing functions, in the
-variable `σ = |w|² / (1 - |w|²)`. There is equality for `v = (1 + σ)^{-α/2}`. -/
+/-- The sharp Sobolev inequality of the hyperbolic plane for radial decreasing functions, in the
+variable `σ = |w|² / (1 - |w|²)`:
+`(α/4) (α ∫ v^{2(α+1)/α})^{α/(α+1)} ≤ ∫ σ(1+σ) v'² + (α(α-2)/4) ∫ v²`.
+There is equality for `v = (1 + σ)^{-α/2}`. -/
 theorem radial_sobolev (hα : 1 < α) {v : ℝ → ℝ} {M C : ℝ} (hv : AntitoneOn v (Ioi 0))
     (h0 : ∀ σ > 0, 0 ≤ v σ) (hC : ∀ σ > 0, v σ ≤ C) (hM : ∀ σ ≥ M, v σ = 0)
     (hL : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε))

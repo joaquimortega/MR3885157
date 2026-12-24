@@ -6,14 +6,24 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
-public import ContractiveBergman.Inclusion
+public import ContractiveBergman.Defs
 public import ContractiveBergman.Variational.Radial
+import ContractiveBergman.OneVar
 import ContractiveBergman.Variational.Rearrangement
 
 /-!
 # The variational problem of Section 2: Lemma 5
 
-Steps 1 to 3 of `blueprint/M14_Variational.md`. The minimizer is `(1 - |w|²)^{α/2}`.
+The sharp Sobolev inequality of the hyperbolic plane (`sobolev_inequality`) and Lemma 5 (`lemma5`):
+for `α > 1` the functional (11), under the constraint (12), has a minimiser which is smooth in the
+disc, namely `(1 - |w|²)^{α/2}`.
+
+The inequality is proved for smooth functions with compact support by decreasing rearrangement
+(`exists_hypRearrangement`) and the one-dimensional inequality `radial_sobolev`, and passed to
+`W^{1,2}(𝔻)` by Fatou's lemma. The minimiser is approximated by smooth cut-offs.
+
+Reference: O. F. Brevig, J. Ortega-Cerdà, K. Seip and J. Zhao, *Contractive inequalities for Hardy
+spaces*, Lemma 5 (MR3885157).
 -/
 
 @[expose] public noncomputable section
@@ -45,36 +55,19 @@ def IsNormalizedSobolev (α : ℝ) (u : ℂ → ℝ) : Prop :=
 
 /-! ### The measure `μ` -/
 
-private lemma moebiusMeasure_lt_top {K : Set ℂ} (hK : IsCompact K) (h : K ⊆ ball 0 1) :
-    moebiusMeasure K < ⊤ := by
-  have hc : ContinuousOn (fun w : ℂ ↦ (Real.pi * (1 - ‖w‖ ^ 2) ^ 2)⁻¹) K := by
-    refine ContinuousOn.inv₀ (by fun_prop) fun w hw ↦ ?_
-    have : 0 < 1 - ‖w‖ ^ 2 :=
-      sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 (h hw)) two_ne_zero)
-    positivity
-  obtain ⟨C, hC⟩ := hK.exists_bound_of_continuousOn hc
-  rw [moebiusMeasure, withDensity_apply _ hK.measurableSet,
-    Measure.restrict_restrict hK.measurableSet, inter_eq_left.2 h]
-  refine (setLIntegral_mono' (g := fun _ ↦ ENNReal.ofReal C) hK.measurableSet
-    fun w hw ↦ ENNReal.ofReal_le_ofReal ((le_abs_self _).trans (hC w hw))).trans_lt ?_
-  rw [setLIntegral_const]
-  exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hK.measure_lt_top
-
 private lemma integrable_moebiusMeasure {f : ℂ → ℝ} (hf : Continuous f) {K : Set ℂ}
     (hK : IsCompact K) (h : K ⊆ ball 0 1) (h0 : ∀ w ∉ K, f w = 0) :
     Integrable f moebiusMeasure := by
   obtain ⟨C, hC⟩ := hK.exists_bound_of_continuousOn hf.continuousOn
   have h1 : IntegrableOn f K moebiusMeasure :=
-    Measure.integrableOn_of_bounded (moebiusMeasure_lt_top hK h).ne hf.aestronglyMeasurable
+    Measure.integrableOn_of_bounded (moebiusMeasure_lt_top_of_isCompact hK h).ne
+      hf.aestronglyMeasurable
       (ae_restrict_of_forall_mem hK.measurableSet hC)
   exact (integrableOn_iff_integrable_of_support_subset
     fun w hw ↦ by_contra fun hwK ↦ hw (h0 w hwK)).1 h1
 
 private lemma ae_moebiusMeasure_mem_ball : ∀ᵐ w ∂moebiusMeasure, w ∈ ball (0 : ℂ) 1 :=
   (withDensity_absolutelyContinuous _ _).ae_le (ae_restrict_mem measurableSet_ball)
-
-private lemma one_sub_sq_pos {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) : 0 < 1 - ‖w‖ ^ 2 :=
-  sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hw) two_ne_zero)
 
 /-- The Dirichlet integral is conformally invariant: it is Euclidean, up to a constant. -/
 private lemma integral_hypGrad_sq (G : ℂ → ℂ →L[ℝ] ℝ) :
@@ -83,7 +76,7 @@ private lemma integral_hypGrad_sq (G : ℂ → ℂ →L[ℝ] ℝ) :
   rw [moebiusMeasure, integral_withDensity_eq_integral_toReal_smul (by fun_prop)
     (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top), ← integral_const_mul]
   refine setIntegral_congr_fun measurableSet_ball fun w hw ↦ ?_
-  have h := one_sub_sq_pos hw
+  have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
   have := Real.pi_pos
   rw [ENNReal.toReal_ofReal (by positivity), smul_eq_mul]
   field_simp
@@ -95,7 +88,7 @@ private lemma enorm_rpow_eq_ofReal (x : ℝ) {k : ℝ} (hk : 0 ≤ k) :
     ‖x‖ₑ ^ k = ENNReal.ofReal (|x| ^ k) := by
   rw [Real.eNorm_eq_ofReal_abs, ENNReal.ofReal_rpow_of_nonneg (abs_nonneg _) hk]
 
-/-- The sharp inequality (S) for smooth functions with compact support, by rearrangement. -/
+/-- The sharp inequality for smooth functions with compact support, by rearrangement. -/
 private lemma sobolev_smooth (hα : 1 < α) {u : ℂ → ℝ} (hu : ContDiff ℝ ∞ u)
     (hcs : HasCompactSupport u) (hsub : tsupport u ⊆ ball 0 1) :
     (ENNReal.ofReal α * ∫⁻ w, ‖u w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure) ^ (α / (α + 1)) ≤
@@ -270,7 +263,7 @@ private lemma integrableOn_one_sub_sq_rpow {β : ℝ} (hβ : -1 < β) :
   have hm : Measurable fun w : ℂ ↦ (1 - ‖w‖ ^ 2) ^ β := by fun_prop
   refine (lintegral_ofReal_ne_top_iff_integrable hm.aestronglyMeasurable ?_).1 ?_
   · exact ae_restrict_of_forall_mem measurableSet_ball fun w hw ↦
-      Real.rpow_nonneg (one_sub_sq_pos hw).le _
+      Real.rpow_nonneg (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).le _
   · rw [lintegral_one_sub_sq_rpow hβ]
     exact ENNReal.ofReal_ne_top
 
@@ -278,7 +271,7 @@ private lemma integral_one_sub_sq_rpow {β : ℝ} (hβ : -1 < β) :
     ∫ w in ball (0 : ℂ) 1, (1 - ‖w‖ ^ 2) ^ β = Real.pi / (β + 1) := by
   have hβ1 : 0 < β + 1 := by linarith
   rw [integral_eq_lintegral_of_nonneg_ae (ae_restrict_of_forall_mem measurableSet_ball
-      fun w hw ↦ Real.rpow_nonneg (one_sub_sq_pos hw).le _)
+      fun w hw ↦ Real.rpow_nonneg (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).le _)
       (integrableOn_one_sub_sq_rpow hβ).aestronglyMeasurable,
     lintegral_one_sub_sq_rpow hβ, ENNReal.toReal_ofReal (by positivity)]
 
@@ -293,7 +286,7 @@ private lemma lintegral_moebius_rpow {β : ℝ} (hβ : -1 < β) :
       ∫⁻ w in ball (0 : ℂ) 1, ENNReal.ofReal Real.pi⁻¹ *
         ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ β) := by
     refine setLIntegral_congr_fun measurableSet_ball fun w hw ↦ ?_
-    have h := one_sub_sq_pos hw
+    have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
     rw [← ENNReal.ofReal_mul (by positivity),
       ← ENNReal.ofReal_mul (by positivity), Real.rpow_add h, Real.rpow_two]
     congr 1
@@ -308,13 +301,13 @@ private lemma hasFDerivAt_groundState {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
     HasFDerivAt (𝕜 := ℝ) (groundState α)
       ((α / 2 * (1 - ‖w‖ ^ 2) ^ (α / 2 - 1)) • -(2 • innerSL ℝ w)) w := by
   have h := ((hasStrictFDerivAt_norm_sq w).hasFDerivAt.const_sub 1).rpow_const (p := α / 2)
-    (Or.inl (one_sub_sq_pos hw).ne')
+    (Or.inl (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).ne')
   unfold groundState
   exact h
 
 private lemma norm_fderiv_groundState (hα : 0 < α) {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
     ‖fderiv ℝ (groundState α) w‖ = α * ‖w‖ * (1 - ‖w‖ ^ 2) ^ (α / 2 - 1) := by
-  have h := Real.rpow_nonneg (one_sub_sq_pos hw).le (α / 2 - 1)
+  have h := Real.rpow_nonneg (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).le (α / 2 - 1)
   rw [(hasFDerivAt_groundState hw).fderiv, norm_smul, norm_neg, ← Nat.cast_smul_eq_nsmul ℝ,
     norm_smul, innerSL_apply_norm, Real.norm_of_nonneg (by positivity), Real.norm_natCast]
   push_cast
@@ -326,7 +319,8 @@ private lemma contDiffAt_groundState {w : ℂ} (hw : 0 < 1 - ‖w‖ ^ 2) :
 
 private lemma groundState_sq {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
     groundState α w ^ 2 = (1 - ‖w‖ ^ 2) ^ α := by
-  rw [groundState, ← Real.rpow_two, ← Real.rpow_mul (one_sub_sq_pos hw).le]
+  rw [groundState, ← Real.rpow_two,
+    ← Real.rpow_mul (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).le]
   congr 1
   ring
 
@@ -336,7 +330,7 @@ private lemma isNormalizedSobolev_groundState (hα : 1 < α) :
   have e : ∫⁻ w, ‖groundState α w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure =
       ∫⁻ w, ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (α - 1 + 2)) ∂moebiusMeasure := by
     refine lintegral_congr_ae (ae_moebiusMeasure_mem_ball.mono fun w hw ↦ ?_)
-    have h := (one_sub_sq_pos hw).le
+    have h := (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)).le
     dsimp only
     rw [enorm_rpow_eq_ofReal _ (by positivity), groundState,
       abs_of_nonneg (Real.rpow_nonneg h _), ← Real.rpow_mul h]
@@ -365,7 +359,7 @@ private lemma sobolevEnergy_groundState (hα : 1 < α) :
     have e : ∫ w in ball (0 : ℂ) 1, ‖fderiv ℝ (groundState α) w‖ ^ 2 =
         ∫ w in ball (0 : ℂ) 1, α ^ 2 * ((1 - ‖w‖ ^ 2) ^ (α - 2) - (1 - ‖w‖ ^ 2) ^ (α - 1)) := by
       refine setIntegral_congr_fun measurableSet_ball fun w hw ↦ ?_
-      have h := one_sub_sq_pos hw
+      have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
       rw [norm_fderiv_groundState hα0 hw, mul_pow, mul_pow,
         ← Real.rpow_two ((1 - ‖w‖ ^ 2) ^ (α / 2 - 1)), ← Real.rpow_mul h.le,
         show (α / 2 - 1) * 2 = α - 2 by ring, show α - 1 = α - 2 + 1 by ring,
@@ -422,165 +416,210 @@ private lemma exists_deriv_smoothTransition_le :
   · simpa [h1 x hx'] using hK0
   exact hK x ⟨hx, hx'⟩
 
-/-- The ground state is in `W^{1,2}`: cut it off near the circle. -/
-private lemma isSobolevPair_groundState (hα : 1 < α) :
-    IsSobolevPair (groundState α) (fderiv ℝ (groundState α)) := by
-  have hα0 : 0 < α := zero_lt_one.trans hα
-  obtain ⟨K, hK0, hK, hK1⟩ := exists_deriv_smoothTransition_le
-  set X : ℕ → ℂ → ℝ := fun n w ↦ ((n : ℝ) + 1) * (1 - ‖w‖ ^ 2) - 1 with hX
-  set χ : ℕ → ℂ → ℝ := fun n w ↦ Real.smoothTransition (X n w) with hχ
-  set U : ℕ → ℂ → ℝ := fun n w ↦ χ n w * groundState α w with hU
-  have hXsm : ∀ n, ContDiff ℝ ∞ (X n) := fun n ↦
-    (contDiff_const.mul (contDiff_const.sub (contDiff_norm_sq ℝ))).sub contDiff_const
-  have hχsm : ∀ n, ContDiff ℝ ∞ (χ n) := fun n ↦ Real.smoothTransition.contDiff.comp (hXsm n)
-  have hsm : ∀ n, ContDiff ℝ ∞ (U n) := by
-    intro n
-    refine contDiff_iff_contDiffAt.2 fun w ↦ ?_
-    by_cases hw : 0 < 1 - ‖w‖ ^ 2
-    · exact (hχsm n).contDiffAt.mul (contDiffAt_groundState hw)
-    have h1 : X n w < 0 := by
-      have := mul_nonpos_of_nonneg_of_nonpos (show (0 : ℝ) ≤ (n : ℝ) + 1 by positivity)
-        (not_lt.1 hw)
-      simp only [hX]
-      linarith
-    have e : U n =ᶠ[𝓝 w] fun _ ↦ 0 := by
-      filter_upwards [(hXsm n).continuous.continuousAt.eventually_lt_const h1] with z hz
-      simp only [hU, hχ, Real.smoothTransition.zero_of_nonpos hz.le, zero_mul]
-    exact contDiffAt_const.congr_of_eventuallyEq e
-  have hsupp : ∀ n, tsupport (U n) ⊆ {w | ‖w‖ ^ 2 ≤ 1 - 1 / ((n : ℝ) + 1)} := by
-    intro n
+/-! ### The ground state belongs to `W^{1,2}` -/
+
+/-- The argument `(n + 1) (1 - |w|²) - 1` of the cut-off. -/
+private def cutoffArg (n : ℕ) (w : ℂ) : ℝ := ((n : ℝ) + 1) * (1 - ‖w‖ ^ 2) - 1
+
+/-- A smooth cut-off which is `0` near the unit circle and tends to `1` in the disc. -/
+private def cutoff (n : ℕ) (w : ℂ) : ℝ := Real.smoothTransition (cutoffArg n w)
+
+/-- The approximations of the ground state. -/
+private def groundStateApprox (α : ℝ) (n : ℕ) (w : ℂ) : ℝ := cutoff n w * groundState α w
+
+private lemma contDiff_cutoffArg (n : ℕ) : ContDiff ℝ ∞ (cutoffArg n) :=
+  (contDiff_const.mul (contDiff_const.sub (contDiff_norm_sq ℝ))).sub contDiff_const
+
+private lemma contDiff_groundStateApprox (n : ℕ) : ContDiff ℝ ∞ (groundStateApprox α n) := by
+  refine contDiff_iff_contDiffAt.2 fun w ↦ ?_
+  by_cases hw : 0 < 1 - ‖w‖ ^ 2
+  · exact (Real.smoothTransition.contDiff.comp (contDiff_cutoffArg n)).contDiffAt.mul
+      (contDiffAt_groundState hw)
+  have h1 : cutoffArg n w < 0 := by
+    have := mul_nonpos_of_nonneg_of_nonpos (show (0 : ℝ) ≤ (n : ℝ) + 1 by positivity)
+      (not_lt.1 hw)
+    rw [cutoffArg]
+    linarith
+  have e : groundStateApprox α n =ᶠ[𝓝 w] fun _ ↦ 0 := by
+    filter_upwards [(contDiff_cutoffArg n).continuous.continuousAt.eventually_lt_const h1] with z hz
+    rw [groundStateApprox, cutoff, Real.smoothTransition.zero_of_nonpos hz.le, zero_mul]
+  exact contDiffAt_const.congr_of_eventuallyEq e
+
+private lemma tsupport_groundStateApprox_subset (n : ℕ) :
+    tsupport (groundStateApprox α n) ⊆ ball 0 1 := by
+  have h : tsupport (groundStateApprox α n) ⊆ {w | ‖w‖ ^ 2 ≤ 1 - 1 / ((n : ℝ) + 1)} := by
     refine closure_minimal (fun w hw ↦ ?_) (isClosed_le (by fun_prop) continuous_const)
-    have h1 : 0 < X n w := by
+    have h1 : 0 < cutoffArg n w := by
       by_contra! h
-      exact hw (by simp only [hU, hχ, Real.smoothTransition.zero_of_nonpos h, zero_mul])
+      exact hw (by rw [groundStateApprox, cutoff, Real.smoothTransition.zero_of_nonpos h, zero_mul])
     have h2 : 1 / ((n : ℝ) + 1) ≤ 1 - ‖w‖ ^ 2 := by
       rw [div_le_iff₀ (by positivity), mul_comm]
-      simp only [hX] at h1
+      rw [cutoffArg] at h1
       linarith
     change ‖w‖ ^ 2 ≤ 1 - 1 / ((n : ℝ) + 1)
     linarith
-  have hball : ∀ n, tsupport (U n) ⊆ ball 0 1 := by
-    intro n w hw
-    have h1 : ‖w‖ ^ 2 ≤ 1 - 1 / ((n : ℝ) + 1) := hsupp n hw
-    have h2 : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
-    rw [mem_ball_zero_iff]
-    exact (pow_lt_one_iff_of_nonneg (norm_nonneg _) two_ne_zero).1 (by linarith)
-  have hcs : ∀ n, HasCompactSupport (U n) := fun n ↦
-    (isCompact_closedBall (0 : ℂ) 1).of_isClosed_subset (isClosed_tsupport _)
-      ((hball n).trans ball_subset_closedBall)
-  -- near a point of the disc the cut-off is eventually `1`
-  have hev : ∀ w ∈ ball (0 : ℂ) 1, ∀ᶠ n in atTop, U n =ᶠ[𝓝 w] groundState α := by
-    intro w hw
-    have h := one_sub_sq_pos hw
-    filter_upwards [tendsto_natCast_atTop_atTop.eventually_gt_atTop (2 / (1 - ‖w‖ ^ 2))]
-      with n hn
-    have h1 : 1 < X n w := by
-      rw [div_lt_iff₀ h] at hn
-      simp only [hX]
-      nlinarith
-    filter_upwards [(hXsm n).continuous.continuousAt.eventually_const_lt h1] with z hz
-    simp only [hU, hχ, Real.smoothTransition.one_of_one_le hz.le, one_mul]
-  have hm0 : Measurable (groundState α) := by
-    unfold groundState
-    fun_prop
-  refine ⟨U, fun n ↦ ⟨hsm n, hcs n, hball n⟩, ?_, ?_⟩
-  · refine tendsto_eLpNorm_two_zero
-      (g := fun w ↦ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (α - 2 + 2)))
-      (fun n ↦ ((hsm n).continuous.measurable.sub hm0).aestronglyMeasurable) ?_ (fun n ↦ ?_) ?_
-    · rw [lintegral_moebius_rpow (by linarith)]
-      exact ENNReal.ofReal_ne_top
-    · refine ae_moebiusMeasure_mem_ball.mono fun w hw ↦ ?_
-      rw [enorm_rpow_eq_ofReal _ zero_le_two, Real.rpow_two, sq_abs, sub_add_cancel,
-        ← groundState_sq hw]
-      refine ENNReal.ofReal_le_ofReal (sq_le_sq.2 ?_)
-      have e : (U n - groundState α) w = -((1 - χ n w) * groundState α w) := by
-        simp only [Pi.sub_apply, hU]
-        ring
-      have h1 : χ n w ≤ 1 := Real.smoothTransition.le_one _
-      have h2 : 0 ≤ χ n w := Real.smoothTransition.nonneg _
-      rw [e, abs_neg, abs_mul, abs_of_nonneg (sub_nonneg.2 h1)]
-      exact mul_le_of_le_one_left (abs_nonneg _) (by linarith)
-    · refine ae_moebiusMeasure_mem_ball.mono fun w hw ↦ (hev w hw).mono fun n hn ↦ ?_
-      rw [Pi.sub_apply, hn.eq_of_nhds, sub_self]
-  · set C := 2 * α + 4 * K with hC
-    have : 0 ≤ C := by positivity
-    refine tendsto_eLpNorm_two_zero
-      (g := fun w ↦ ENNReal.ofReal (C ^ 2 * (1 - ‖w‖ ^ 2) ^ (α - 2)))
-      (fun n ↦ (((hsm n).continuous_fderiv (by simp)).measurable.sub
-        (measurable_fderiv ℝ _)).aestronglyMeasurable) ?_ (fun n ↦ ?_) ?_
-    · exact ((integrableOn_one_sub_sq_rpow (by linarith)).const_mul (C ^ 2)).lintegral_lt_top.ne
-    · refine ae_restrict_of_forall_mem measurableSet_ball fun w hw ↦ ?_
-      have h := one_sub_sq_pos hw
-      have hw1 : ‖w‖ ≤ 1 := (mem_ball_zero_iff.1 hw).le
-      set P := (1 - ‖w‖ ^ 2) ^ (α / 2 - 1) with hP
-      have hP0 : 0 ≤ P := Real.rpow_nonneg h.le _
-      have hP2 : P ^ 2 = (1 - ‖w‖ ^ 2) ^ (α - 2) := by
-        rw [hP, ← Real.rpow_two, ← Real.rpow_mul h.le]
-        congr 1
-        ring
-      have hu0 : groundState α w = P * (1 - ‖w‖ ^ 2) := by
-        rw [hP, groundState, ← Real.rpow_add_one h.ne', sub_add_cancel]
-      have hg : ‖fderiv ℝ (groundState α) w‖ ≤ α * P := by
-        rw [norm_fderiv_groundState hα0 hw]
-        exact mul_le_mul_of_nonneg_right (mul_le_of_le_one_right hα0.le hw1) hP0
-      have hXd : HasFDerivAt (𝕜 := ℝ) (X n) (((n : ℝ) + 1) • -(2 • innerSL ℝ w)) w :=
-        (((hasStrictFDerivAt_norm_sq w).hasFDerivAt.const_sub 1).const_mul _).sub_const 1
-      have hχd : HasFDerivAt (𝕜 := ℝ) (χ n) (deriv Real.smoothTransition (X n w) •
-          (((n : ℝ) + 1) • -(2 • innerSL ℝ w))) w :=
-        ((Real.smoothTransition.contDiff (n := 1)).differentiable one_ne_zero
-          _).hasDerivAt.comp_hasFDerivAt w hXd
-      have hχg : ‖deriv Real.smoothTransition (X n w) •
-          (((n : ℝ) + 1) • -(2 • innerSL ℝ w))‖ * (1 - ‖w‖ ^ 2) ≤ 4 * K := by
-        by_cases h1 : 1 < X n w
-        · simp [hK1 _ h1, hK0]
-        have h2 : ((n : ℝ) + 1) * (1 - ‖w‖ ^ 2) ≤ 2 := by
-          simp only [hX] at h1
-          linarith
-        rw [norm_smul, norm_smul, norm_neg, ← Nat.cast_smul_eq_nsmul ℝ, norm_smul,
-          innerSL_apply_norm, Real.norm_natCast,
-          Real.norm_of_nonneg (show (0 : ℝ) ≤ (n : ℝ) + 1 by positivity)]
-        push_cast
-        calc ‖deriv Real.smoothTransition (X n w)‖ * (((n : ℝ) + 1) * (2 * ‖w‖)) *
-              (1 - ‖w‖ ^ 2)
-            = ‖deriv Real.smoothTransition (X n w)‖ *
-              (((n : ℝ) + 1) * (1 - ‖w‖ ^ 2)) * (2 * ‖w‖) := by ring
-          _ ≤ K * 2 * (2 * 1) := by
-              gcongr
-              exact hK _
-          _ = 4 * K := by ring
-      have hUd := hχd.mul (hasFDerivAt_groundState (α := α) hw)
-      rw [← (hasFDerivAt_groundState (α := α) hw).fderiv] at hUd
-      have hnorm : ‖(fderiv ℝ (U n) - fderiv ℝ (groundState α)) w‖ ≤ C * P := by
-        have e : (fderiv ℝ (U n) - fderiv ℝ (groundState α)) w =
-            (χ n w - 1) • fderiv ℝ (groundState α) w + groundState α w •
-              (deriv Real.smoothTransition (X n w) •
-                (((n : ℝ) + 1) • -(2 • innerSL ℝ w))) := by
-          have e' : fderiv ℝ (U n) w = _ := hUd.fderiv
-          rw [Pi.sub_apply, e', sub_smul, one_smul]
-          abel
-        have h1 : χ n w ≤ 1 := Real.smoothTransition.le_one _
-        have h2 : 0 ≤ χ n w := Real.smoothTransition.nonneg _
-        have h3 : ‖χ n w - 1‖ ≤ 1 := by
-          rw [Real.norm_eq_abs, abs_le]
-          constructor <;> linarith
-        rw [e]
-        refine (norm_add_le _ _).trans ?_
-        rw [norm_smul, norm_smul]
-        have h4 : ‖χ n w - 1‖ * ‖fderiv ℝ (groundState α) w‖ ≤ α * P :=
-          (mul_le_of_le_one_left (norm_nonneg _) h3).trans hg
-        have h5 : ‖groundState α w‖ * ‖deriv Real.smoothTransition (X n w) •
-            (((n : ℝ) + 1) • -(2 • innerSL ℝ w))‖ ≤ P * (4 * K) := by
-          rw [Real.norm_of_nonneg (hu0 ▸ mul_nonneg hP0 h.le), hu0, mul_assoc, mul_comm (1 - _)]
-          exact mul_le_mul_of_nonneg_left hχg hP0
-        refine (add_le_add h4 h5).trans ?_
-        have : 0 ≤ α * P := mul_nonneg hα0.le hP0
-        rw [hC]
-        linarith
-      rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) zero_le_two,
-        Real.rpow_two, ← hP2, ← mul_pow]
-      exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (norm_nonneg _) hnorm 2)
-    · refine ae_restrict_of_forall_mem measurableSet_ball fun w hw ↦ (hev w hw).mono fun n hn ↦ ?_
-      rw [Pi.sub_apply, hn.fderiv_eq, sub_self]
+  intro w hw
+  have h1 : ‖w‖ ^ 2 ≤ 1 - 1 / ((n : ℝ) + 1) := h hw
+  have h2 : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
+  rw [mem_ball_zero_iff]
+  exact (pow_lt_one_iff_of_nonneg (norm_nonneg _) two_ne_zero).1 (by linarith)
+
+/-- Near a point of the disc the cut-off is eventually `1`. -/
+private lemma eventually_groundStateApprox_eq {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
+    ∀ᶠ n in atTop, groundStateApprox α n =ᶠ[𝓝 w] groundState α := by
+  have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
+  filter_upwards [tendsto_natCast_atTop_atTop.eventually_gt_atTop (2 / (1 - ‖w‖ ^ 2))]
+    with n hn
+  have h1 : 1 < cutoffArg n w := by
+    rw [div_lt_iff₀ h] at hn
+    rw [cutoffArg]
+    nlinarith
+  filter_upwards [(contDiff_cutoffArg n).continuous.continuousAt.eventually_const_lt h1] with z hz
+  rw [groundStateApprox, cutoff, Real.smoothTransition.one_of_one_le hz.le, one_mul]
+
+private lemma measurable_groundState : Measurable (groundState α) := by
+  unfold groundState
+  fun_prop
+
+private lemma tendsto_eLpNorm_groundStateApprox_sub (hα : 1 < α) :
+    Tendsto (fun n ↦ eLpNorm (groundStateApprox α n - groundState α) 2 moebiusMeasure)
+      atTop (𝓝 0) := by
+  refine tendsto_eLpNorm_two_zero
+    (g := fun w ↦ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (α - 2 + 2)))
+    (fun n ↦ ((contDiff_groundStateApprox n).continuous.measurable.sub
+      measurable_groundState).aestronglyMeasurable) ?_ (fun n ↦ ?_) ?_
+  · rw [lintegral_moebius_rpow (by linarith)]
+    exact ENNReal.ofReal_ne_top
+  · refine ae_moebiusMeasure_mem_ball.mono fun w hw ↦ ?_
+    rw [enorm_rpow_eq_ofReal _ zero_le_two, Real.rpow_two, sq_abs, sub_add_cancel,
+      ← groundState_sq hw]
+    refine ENNReal.ofReal_le_ofReal (sq_le_sq.2 ?_)
+    have e : (groundStateApprox α n - groundState α) w =
+        -((1 - cutoff n w) * groundState α w) := by
+      rw [Pi.sub_apply, groundStateApprox]
+      ring
+    have h1 : cutoff n w ≤ 1 := Real.smoothTransition.le_one _
+    have h2 : 0 ≤ cutoff n w := Real.smoothTransition.nonneg _
+    rw [e, abs_neg, abs_mul, abs_of_nonneg (sub_nonneg.2 h1)]
+    exact mul_le_of_le_one_left (abs_nonneg _) (by linarith)
+  · refine ae_moebiusMeasure_mem_ball.mono fun w hw ↦
+      (eventually_groundStateApprox_eq (α := α) hw).mono fun n hn ↦ ?_
+    rw [Pi.sub_apply, hn.eq_of_nhds, sub_self]
+
+private lemma hasFDerivAt_cutoff (n : ℕ) (w : ℂ) :
+    HasFDerivAt (𝕜 := ℝ) (cutoff n) (deriv Real.smoothTransition (cutoffArg n w) •
+      (((n : ℝ) + 1) • -(2 • innerSL ℝ w))) w := by
+  have hX : HasFDerivAt (𝕜 := ℝ) (cutoffArg n) (((n : ℝ) + 1) • -(2 • innerSL ℝ w)) w :=
+    (((hasStrictFDerivAt_norm_sq w).hasFDerivAt.const_sub 1).const_mul _).sub_const 1
+  exact ((Real.smoothTransition.contDiff (n := 1)).differentiable one_ne_zero
+    _).hasDerivAt.comp_hasFDerivAt w hX
+
+/-- The gradient of the cut-off is at most `4 K / (1 - |w|²)`, `K` a bound of the derivative of
+`Real.smoothTransition`. -/
+private lemma norm_fderiv_cutoff_le {K : ℝ} (hK0 : 0 ≤ K)
+    (hK : ∀ x, ‖deriv Real.smoothTransition x‖ ≤ K)
+    (hK1 : ∀ x, 1 < x → deriv Real.smoothTransition x = 0) (n : ℕ) {w : ℂ}
+    (hw : w ∈ ball (0 : ℂ) 1) :
+    ‖deriv Real.smoothTransition (cutoffArg n w) • (((n : ℝ) + 1) • -(2 • innerSL ℝ w))‖ *
+      (1 - ‖w‖ ^ 2) ≤ 4 * K := by
+  have hw1 : ‖w‖ ≤ 1 := (mem_ball_zero_iff.1 hw).le
+  have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
+  by_cases h1 : 1 < cutoffArg n w
+  · simp [hK1 _ h1, hK0]
+  have h2 : ((n : ℝ) + 1) * (1 - ‖w‖ ^ 2) ≤ 2 := by
+    rw [cutoffArg] at h1
+    linarith
+  rw [norm_smul, norm_smul, norm_neg, ← Nat.cast_smul_eq_nsmul ℝ, norm_smul,
+    innerSL_apply_norm, Real.norm_natCast,
+    Real.norm_of_nonneg (show (0 : ℝ) ≤ (n : ℝ) + 1 by positivity)]
+  push_cast
+  calc ‖deriv Real.smoothTransition (cutoffArg n w)‖ * (((n : ℝ) + 1) * (2 * ‖w‖)) *
+        (1 - ‖w‖ ^ 2)
+      = ‖deriv Real.smoothTransition (cutoffArg n w)‖ *
+        (((n : ℝ) + 1) * (1 - ‖w‖ ^ 2)) * (2 * ‖w‖) := by ring
+    _ ≤ K * 2 * (2 * 1) := by
+        gcongr
+        exact hK _
+    _ = 4 * K := by ring
+
+/-- The gradients of the approximations are dominated by `(1 - |w|²)^{α/2 - 1}`. -/
+private lemma norm_fderiv_groundStateApprox_sub_le (hα : 0 < α) {K : ℝ} (hK0 : 0 ≤ K)
+    (hK : ∀ x, ‖deriv Real.smoothTransition x‖ ≤ K)
+    (hK1 : ∀ x, 1 < x → deriv Real.smoothTransition x = 0) (n : ℕ) {w : ℂ}
+    (hw : w ∈ ball (0 : ℂ) 1) :
+    ‖(fderiv ℝ (groundStateApprox α n) - fderiv ℝ (groundState α)) w‖ ≤
+      (2 * α + 4 * K) * (1 - ‖w‖ ^ 2) ^ (α / 2 - 1) := by
+  have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
+  have hw1 : ‖w‖ ≤ 1 := (mem_ball_zero_iff.1 hw).le
+  set P := (1 - ‖w‖ ^ 2) ^ (α / 2 - 1) with hP
+  have hP0 : 0 ≤ P := Real.rpow_nonneg h.le _
+  have hu0 : groundState α w = P * (1 - ‖w‖ ^ 2) := by
+    rw [hP, groundState, ← Real.rpow_add_one h.ne', sub_add_cancel]
+  have hg : ‖fderiv ℝ (groundState α) w‖ ≤ α * P := by
+    rw [norm_fderiv_groundState hα hw]
+    exact mul_le_mul_of_nonneg_right (mul_le_of_le_one_right hα.le hw1) hP0
+  have hUd := (hasFDerivAt_cutoff n w).mul (hasFDerivAt_groundState (α := α) hw)
+  rw [← (hasFDerivAt_groundState (α := α) hw).fderiv] at hUd
+  have e : (fderiv ℝ (groundStateApprox α n) - fderiv ℝ (groundState α)) w =
+      (cutoff n w - 1) • fderiv ℝ (groundState α) w + groundState α w •
+        (deriv Real.smoothTransition (cutoffArg n w) •
+          (((n : ℝ) + 1) • -(2 • innerSL ℝ w))) := by
+    have e' : fderiv ℝ (groundStateApprox α n) w = _ := hUd.fderiv
+    rw [Pi.sub_apply, e', sub_smul, one_smul]
+    abel
+  have h1 : cutoff n w ≤ 1 := Real.smoothTransition.le_one _
+  have h2 : 0 ≤ cutoff n w := Real.smoothTransition.nonneg _
+  have h3 : ‖cutoff n w - 1‖ ≤ 1 := by
+    rw [Real.norm_eq_abs, abs_le]
+    constructor <;> linarith
+  rw [e]
+  refine (norm_add_le _ _).trans ?_
+  rw [norm_smul, norm_smul]
+  have h4 : ‖cutoff n w - 1‖ * ‖fderiv ℝ (groundState α) w‖ ≤ α * P :=
+    (mul_le_of_le_one_left (norm_nonneg _) h3).trans hg
+  have h5 : ‖groundState α w‖ * ‖deriv Real.smoothTransition (cutoffArg n w) •
+      (((n : ℝ) + 1) • -(2 • innerSL ℝ w))‖ ≤ P * (4 * K) := by
+    rw [Real.norm_of_nonneg (hu0 ▸ mul_nonneg hP0 h.le), hu0, mul_assoc, mul_comm (1 - _)]
+    exact mul_le_mul_of_nonneg_left (norm_fderiv_cutoff_le hK0 hK hK1 n hw) hP0
+  refine (add_le_add h4 h5).trans ?_
+  have : 0 ≤ α * P := mul_nonneg hα.le hP0
+  linarith
+
+private lemma tendsto_eLpNorm_fderiv_groundStateApprox_sub (hα : 1 < α) :
+    Tendsto (fun n ↦ eLpNorm (fderiv ℝ (groundStateApprox α n) - fderiv ℝ (groundState α)) 2
+      (volume.restrict (ball 0 1))) atTop (𝓝 0) := by
+  have hα0 : 0 < α := zero_lt_one.trans hα
+  obtain ⟨K, hK0, hK, hK1⟩ := exists_deriv_smoothTransition_le
+  set C := 2 * α + 4 * K
+  refine tendsto_eLpNorm_two_zero
+    (g := fun w ↦ ENNReal.ofReal (C ^ 2 * (1 - ‖w‖ ^ 2) ^ (α - 2)))
+    (fun n ↦ (((contDiff_groundStateApprox n).continuous_fderiv (by simp)).measurable.sub
+      (measurable_fderiv ℝ _)).aestronglyMeasurable) ?_ (fun n ↦ ?_) ?_
+  · exact ((integrableOn_one_sub_sq_rpow (by linarith)).const_mul (C ^ 2)).lintegral_lt_top.ne
+  · refine ae_restrict_of_forall_mem measurableSet_ball fun w hw ↦ ?_
+    have h := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw)
+    have hP2 : ((1 - ‖w‖ ^ 2) ^ (α / 2 - 1)) ^ 2 = (1 - ‖w‖ ^ 2) ^ (α - 2) := by
+      rw [← Real.rpow_two, ← Real.rpow_mul h.le]
+      congr 1
+      ring
+    rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) zero_le_two,
+      Real.rpow_two, ← hP2, ← mul_pow]
+    exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (norm_nonneg _)
+      (norm_fderiv_groundStateApprox_sub_le hα0 hK0 hK hK1 n hw) 2)
+  · refine ae_restrict_of_forall_mem measurableSet_ball fun w hw ↦
+      (eventually_groundStateApprox_eq (α := α) hw).mono fun n hn ↦ ?_
+    rw [Pi.sub_apply, hn.fderiv_eq, sub_self]
+
+/-- The ground state is in `W^{1,2}`: cut it off near the circle. -/
+private lemma isSobolevPair_groundState (hα : 1 < α) :
+    IsSobolevPair (groundState α) (fderiv ℝ (groundState α)) :=
+  ⟨groundStateApprox α,
+    fun n ↦ ⟨contDiff_groundStateApprox n,
+      (isCompact_closedBall (0 : ℂ) 1).of_isClosed_subset (isClosed_tsupport _)
+        ((tsupport_groundStateApprox_subset n).trans ball_subset_closedBall),
+      tsupport_groundStateApprox_subset n⟩,
+    tendsto_eLpNorm_groundStateApprox_sub hα,
+    tendsto_eLpNorm_fderiv_groundStateApprox_sub hα⟩
 
 /-- **Lemma 5**: the constrained variational problem given by (11) and (12) has a minimizer that is
 smooth in `𝔻`. -/
@@ -588,7 +627,9 @@ theorem lemma5 (hα : 1 < α) :
     ∃ u : ℂ → ℝ, ContDiffOn ℝ ∞ u (ball 0 1) ∧ IsSobolevPair u (fderiv ℝ u) ∧
       IsNormalizedSobolev α u ∧ ∀ (v : ℂ → ℝ) (G : ℂ → ℂ →L[ℝ] ℝ), IsSobolevPair v G →
         IsNormalizedSobolev α v → sobolevEnergy α u (fderiv ℝ u) ≤ sobolevEnergy α v G := by
-  refine ⟨groundState α, fun w hw ↦ (contDiffAt_groundState (one_sub_sq_pos hw)).contDiffWithinAt,
+  refine ⟨groundState α,
+      fun w hw ↦ (contDiffAt_groundState
+        (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hw))).contDiffWithinAt,
     isSobolevPair_groundState hα, isNormalizedSobolev_groundState hα, fun v G hv hn ↦ ?_⟩
   have h := sobolev_inequality hα hv
   rw [IsNormalizedSobolev] at hn

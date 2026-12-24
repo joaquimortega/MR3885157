@@ -11,14 +11,22 @@ public import Monotonicity.Isoperimetric.Hyperbolic
 public import Monotonicity.Isoperimetric.HyperbolicArea
 public import Monotonicity.Geometry.Coarea
 public import Monotonicity.Geometry.Bridge
+import ContractiveBergman.OneVar
 import TauCeti.Analysis.Calculus.Sard.OutermostStratum
 
 /-!
 # Decreasing rearrangement in the hyperbolic plane
 
-Steps 2 and 3 of `blueprint/M14_Variational.md`: the decreasing rearrangement `v` of `|u|`, for a
-smooth function `u` with compact support in the disc, satisfies
-`∫ σ(1+σ) v'² dσ ≤ ∫ |∇_H u|² dμ` and `∫ v^k dσ = ∫ |u|^k dμ`.
+For a smooth function `u` with compact support in the disc, the decreasing rearrangement `v` of
+`|u|` with respect to the hyperbolic measure `μ` satisfies
+`∫ σ(1+σ) v'² dσ ≤ ∫ |∇_H u|² dμ` and `∫ v^k dσ = ∫ |u|^k dμ` (`exists_hypRearrangement`).
+
+The disc is transported to the upper half-plane by the Cayley map, where the coarea formula and
+the isoperimetric inequality are available. They give a band inequality for `v`, which bounds the
+difference quotients of `v` by those of the Dirichlet integral over the superlevel sets.
+
+This is the reduction to radial functions in the proof of Lemma 5 of O. F. Brevig,
+J. Ortega-Cerdà, K. Seip and J. Zhao, *Contractive inequalities for Hardy spaces* (MR3885157).
 -/
 
 @[expose] public noncomputable section
@@ -128,6 +136,22 @@ private lemma ofReal_le_measure_decRearr_le {C : ℝ} (hC : ∀ x, f x ≤ C) (h
     ⟨0, ne_top_of_le_ne_top hfin (measure_mono fun x hx ↦ (ht0 0).trans hx)⟩
   rw [hI]
   exact ge_of_tendsto' h fun n ↦ ((lt_decRearr_iff hC (ht0 n).le).1 (htv n)).le
+
+/-- The band between the values of the rearrangement at `x < y` has measure at most `y - x`. -/
+private lemma measure_band_decRearr_le {C : ℝ} (hC : ∀ x, f x ≤ C) (hf : Measurable f)
+    (hfin : μ {x | 0 < f x} ≠ ⊤) {x y : ℝ} (hx : 0 < x) (h : decRearr μ f y < decRearr μ f x) :
+    μ {w | decRearr μ f y < f w ∧ f w < decRearr μ f x} ≤ ENNReal.ofReal (y - x) := by
+  set S := {w | decRearr μ f y < f w ∧ f w < decRearr μ f x}
+  have hpos : 0 < decRearr μ f x := (decRearr_nonneg y).trans_lt h
+  have h2 := ofReal_le_measure_decRearr_le hC hf hfin hpos
+  have h3 := measure_decRearr_lt (μ := μ) hC y
+  have h4 : μ S + μ {w | decRearr μ f x ≤ f w} ≤ μ {w | decRearr μ f y < f w} := by
+    rw [← measure_union _ (measurableSet_le measurable_const hf)]
+    · exact measure_mono (union_subset (fun w hw ↦ hw.1) fun w hw ↦ h.trans_le hw)
+    · exact Set.disjoint_left.2 fun w hw hw' ↦ (hw.2.trans_le hw').false
+  rw [ENNReal.ofReal_sub _ hx.le]
+  exact ENNReal.le_sub_of_add_le_right ENNReal.ofReal_ne_top
+    ((add_le_add le_rfl h2).trans (h4.trans h3))
 
 /-- The rearrangement is equimeasurable with `f`. -/
 private lemma lintegral_decRearr_rpow {C : ℝ} (hC : ∀ x, f x ≤ C) (hf : Measurable f)
@@ -240,6 +264,16 @@ private lemma setLIntegral_preimage_cayleyDisc {s : Set ℂ} (hs : MeasurableSet
     Monotonicity.map_riemannianVolume_upperHalfPlane_eq
   rw [h, Measure.restrict_smul, lintegral_smul_measure, smul_eq_mul]
 
+/-- A compact subset of the disc has finite hyperbolic area. -/
+lemma moebiusMeasure_lt_top_of_isCompact {K : Set ℂ} (hK : IsCompact K) (h : K ⊆ ball 0 1) :
+    moebiusMeasure K < ⊤ := by
+  have h1 := (isCompact_preimage_cayleyDisc hK h).measure_lt_top
+    (μ := riemannianVolume 𝓘(ℝ, ℂ) ℍ)
+  rw [volume_preimage_cayleyDisc hK.measurableSet] at h1
+  refine lt_top_iff_ne_top.2 fun htop ↦ ?_
+  rw [htop, ENNReal.mul_top (by simp [Real.pi_pos])] at h1
+  exact h1.false
+
 private lemma volume_univ_eq_top : riemannianVolume 𝓘(ℝ, ℂ) ℍ univ = ⊤ := by
   refine ENNReal.eq_top_of_forall_nnreal_le fun c ↦ ?_
   set y : ℝ := 1 + c / (2 * Real.pi) with hy
@@ -259,35 +293,29 @@ private lemma hasMFDerivAt_coe (z : ℍ) : HasMFDerivAt 𝓘(ℝ, ℂ) 𝓘(ℝ,
     exact (extChartAt 𝓘(ℝ, ℂ) z).right_inv hw
   · exact (extChartAt 𝓘(ℝ, ℂ) z).right_inv (mem_extChartAt_target z)
 
-private lemma contMDiffAt_comp_coe {w : ℂ → ℝ} {τ : ℍ} {n : ℕ∞ω} (h : ContDiffAt ℝ n w τ) :
-    ContMDiffAt 𝓘(ℝ, ℂ) 𝓘(ℝ) n (w ∘ UpperHalfPlane.coe) τ := by
-  rw [_root_.contMDiffAt_iff]
-  refine ⟨h.continuousAt.comp UpperHalfPlane.continuous_coe.continuousAt, ?_⟩
-  refine h.contDiffWithinAt.congr_of_eventuallyEq ?_ ?_
-  · filter_upwards [extChartAt_target_mem_nhdsWithin (I := 𝓘(ℝ, ℂ)) τ] with z hz
-    exact congrArg w ((extChartAt 𝓘(ℝ, ℂ) τ).right_inv hz)
-  · exact congrArg w ((extChartAt 𝓘(ℝ, ℂ) τ).right_inv (mem_extChartAt_target τ))
+private lemma coe_add_I_ne_zero (τ : ℍ) : (τ : ℂ) + Complex.I ≠ 0 := by
+  intro h0
+  have := congrArg Complex.im h0
+  simp only [Complex.add_im, Complex.I_im, Complex.zero_im] at this
+  have := τ.coe_im_pos
+  linarith
 
 private lemma contMDiffAt_abs_cayleyDisc {u : ℂ → ℝ} {n : ℕ∞} (hu : ContDiff ℝ n u) {τ : ℍ}
     (h : u (cayleyDisc τ) ≠ 0) :
     ContMDiffAt 𝓘(ℝ, ℂ) 𝓘(ℝ) n (fun σ ↦ |u (cayleyDisc σ)|) τ := by
-  have hI : (τ : ℂ) + Complex.I ≠ 0 := by
-    intro h0
-    have := congrArg Complex.im h0
-    simp only [Complex.add_im, Complex.I_im, Complex.zero_im] at this
-    have := τ.coe_im_pos
-    linarith
   have h1 : ContDiffAt ℝ n (fun z ↦ u ((z - Complex.I) / (z + Complex.I))) τ := by
     refine hu.contDiffAt.comp _ ?_
     have : ContDiffAt ℂ n (fun z : ℂ ↦ (z - Complex.I) / (z + Complex.I)) τ :=
-      (contDiffAt_id.sub contDiffAt_const).div (contDiffAt_id.add contDiffAt_const) hI
+      (contDiffAt_id.sub contDiffAt_const).div (contDiffAt_id.add contDiffAt_const)
+        (coe_add_I_ne_zero τ)
     exact this.restrict_scalars ℝ
   rw [cayleyDisc_eq] at h
   have e : (fun σ : ℍ ↦ |u (cayleyDisc σ)|) =
       (fun z ↦ |u ((z - Complex.I) / (z + Complex.I))|) ∘ UpperHalfPlane.coe :=
     funext fun σ ↦ by simp [cayleyDisc_eq]
   rw [e]
-  exact contMDiffAt_comp_coe (h1.abs h)
+  exact (h1.abs h).contMDiffAt.comp τ
+    (contMDiff_isOpenEmbedding UpperHalfPlane.isOpenEmbedding_coe τ)
 
 /-- The length of the gradient in the Poincaré metric. -/
 private lemma norm_mgradient_comp_coe {w : ℂ → ℝ} {z : ℍ} (hw : DifferentiableAt ℝ w z) :
@@ -342,12 +370,7 @@ private lemma norm_mgradient_abs_cayleyDisc {u : ℂ → ℝ} (hu : ContDiff ℝ
     ‖mgradient 𝓘(ℝ, ℂ) (fun τ ↦ |u (cayleyDisc τ)|) τ‖ = hypGradNorm u (cayleyDisc τ) := by
   set C : ℂ → ℂ := fun z ↦ (z - Complex.I) / (z + Complex.I) with hC
   have hc : ∀ σ : ℍ, cayleyDisc σ = C σ := cayleyDisc_eq
-  have hI : (τ : ℂ) + Complex.I ≠ 0 := by
-    intro h0
-    have := congrArg Complex.im h0
-    simp only [Complex.add_im, Complex.I_im, Complex.zero_im] at this
-    have := τ.coe_im_pos
-    linarith
+  have hI := coe_add_I_ne_zero τ
   have hd : HasDerivAt C (2 * Complex.I / ((τ : ℂ) + Complex.I) ^ 2) τ := by
     refine (((hasDerivAt_id (τ : ℂ)).sub_const _).div
       ((hasDerivAt_id (τ : ℂ)).add_const _) hI).congr_deriv ?_
@@ -452,9 +475,8 @@ private lemma le_hypersurfaceMeasure_level (hu : ContDiff ℝ ∞ u) (hcs : HasC
     have h1 : mgradient 𝓘(ℝ, ℂ) h x = 0 := mgradient_eq_zero_iff.2 h0
     have h2 := norm_mgradient_abs_cayleyDisc hu (show u (cayleyDisc x) ≠ 0 from hx)
     rw [← hh, h1, norm_zero] at h2
-    have hw : ‖cayleyDisc x‖ < 1 := UpperHalfPlane.norm_discCoordinate_lt_one _ _
     have h3 : 0 < 1 - ‖cayleyDisc x‖ ^ 2 :=
-      sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
+      one_sub_sq_norm_pos (UpperHalfPlane.norm_discCoordinate_lt_one _ _)
     have h4 : 0 < ‖fderiv ℝ u (cayleyDisc x)‖ := norm_pos_iff.2 (hreg _ hxt)
     rw [hypGradNorm] at h2
     exact (mul_pos (half_pos h3) h4).ne h2
@@ -493,7 +515,54 @@ private lemma le_hypersurfaceMeasure_level (hu : ContDiff ℝ ∞ u) (hcs : HasC
   refine ((ENNReal.pow_le_pow_left_iff two_ne_zero).1 h2).trans
     (measure_mono fun x hx ↦ (hAf hx).2)
 
-/-- The band inequality at the level of `ℍ`: coarea and the isoperimetric inequality. -/
+/-- Almost every `t` is a regular value of `|u|`, by Sard's theorem applied to `u` and `-u`. -/
+private lemma ae_regular_abs (hu : ContDiff ℝ ∞ u) :
+    ∀ᵐ t : ℝ, ∀ w, |u w| = t → fderiv ℝ u w ≠ 0 := by
+  have h1 := hu.ae_forall_surjective_fderiv volume (n := ∞) (WithTop.coe_le_coe.2 le_top)
+  have h2 := hu.neg.ae_forall_surjective_fderiv volume (n := ∞) (WithTop.coe_le_coe.2 le_top)
+  filter_upwards [h1, h2] with t h1 h2 w hw h0
+  rcases le_total 0 (u w) with hpos | hneg
+  · rw [abs_of_nonneg hpos] at hw
+    obtain ⟨z, hz⟩ := h1 w hw 1
+    simp [h0] at hz
+  · rw [abs_of_nonpos hneg] at hw
+    obtain ⟨z, hz⟩ := h2 w hw 1
+    simp [h0] at hz
+
+/-- The isoperimetric inequality integrated over the levels in `(t₂, t₁)`. -/
+private lemma le_lintegral_level (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) {t₁ t₂ s : ℝ} (ht₂ : 0 ≤ t₂) (hs : 0 < s)
+    (hmass : ∀ t < t₁, 0 ≤ t → ENNReal.ofReal s < moebiusMeasure {w | t < |u w|}) :
+    ENNReal.ofReal (4 * Real.pi * √(s * (1 + s))) * ENNReal.ofReal (t₁ - t₂) ≤
+      ∫⁻ t : ℝ, ∫⁻ x in {τ | u (cayleyDisc τ) ≠ 0 ∧ 0 < hypGradNorm u (cayleyDisc τ)} ∩
+          (fun τ ↦ |u (cayleyDisc τ)|) ⁻¹' {t},
+        (cayleyDisc ⁻¹' {w | t₂ < |u w| ∧ |u w| < t₁}).indicator 1 x
+          ∂Monotonicity.hypersurfaceMeasure 𝓘(ℝ, ℂ) ℍ := by
+  have hcont : Continuous fun τ ↦ u (cayleyDisc τ) := hu.continuous.comp continuous_cayleyDisc
+  rw [← Real.volume_Ioo, ← setLIntegral_const]
+  refine le_trans ?_ (setLIntegral_le_lintegral (Ioo t₂ t₁) _)
+  refine lintegral_mono_ae ?_
+  rw [ae_restrict_iff' measurableSet_Ioo]
+  filter_upwards [ae_regular_abs hu] with t ht htI
+  have ht0 : 0 < t := ht₂.trans_lt htI.1
+  have hset : {τ | u (cayleyDisc τ) ≠ 0 ∧ 0 < hypGradNorm u (cayleyDisc τ)} ∩
+      (fun τ ↦ |u (cayleyDisc τ)|) ⁻¹' {t} = {τ | |u (cayleyDisc τ)| = t} := by
+    ext τ
+    refine ⟨fun hτ ↦ hτ.2, fun hτ ↦ ⟨⟨abs_pos.1 (ht0.trans_eq (Eq.symm hτ)), ?_⟩, hτ⟩⟩
+    have h3 : 0 < 1 - ‖cayleyDisc τ‖ ^ 2 :=
+      one_sub_sq_norm_pos (UpperHalfPlane.norm_discCoordinate_lt_one _ _)
+    exact mul_pos (half_pos h3) (norm_pos_iff.2 (ht _ hτ))
+  rw [hset]
+  refine (le_hypersurfaceMeasure_level hu hcs hsub ht0 hs ht (hmass t htI.2 ht0.le)).trans_eq ?_
+  rw [← setLIntegral_one]
+  refine setLIntegral_congr_fun
+    (isClosed_eq hcont.abs continuous_const).measurableSet fun τ hτ ↦ ?_
+  have : τ ∈ cayleyDisc ⁻¹' {w | t₂ < |u w| ∧ |u w| < t₁} := by
+    change t₂ < |u (cayleyDisc τ)| ∧ |u (cayleyDisc τ)| < t₁
+    rwa [show |u (cayleyDisc τ)| = t from hτ]
+  rw [indicator_of_mem this, Pi.one_apply]
+
+/-- The band inequality on the disc: coarea and the isoperimetric inequality. -/
 private lemma le_lintegral_band (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
     (hsub : tsupport u ⊆ ball 0 1) {t₁ t₂ s : ℝ} (ht₂ : 0 ≤ t₂) (hs : 0 < s)
     (hF : Continuous (hypGradNorm u))
@@ -520,48 +589,14 @@ private lemma le_lintegral_band (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSuppo
     have h1 := hgrad τ hτ.1
     rw [h0, norm_zero] at h1
     exact hτ.2.ne h1
-  have hreg : ∀ᵐ t : ℝ, ∀ w, |u w| = t → fderiv ℝ u w ≠ 0 := by
-    have h1 := hu.ae_forall_surjective_fderiv volume (n := ∞) (WithTop.coe_le_coe.2 le_top)
-    have h2 := hu.neg.ae_forall_surjective_fderiv volume (n := ∞) (WithTop.coe_le_coe.2 le_top)
-    filter_upwards [h1, h2] with t h1 h2 w hw h0
-    rcases le_total 0 (u w) with hpos | hneg
-    · rw [abs_of_nonneg hpos] at hw
-      obtain ⟨z, hz⟩ := h1 w hw 1
-      simp [h0] at hz
-    · rw [abs_of_nonpos hneg] at hw
-      obtain ⟨z, hz⟩ := h2 w hw 1
-      simp [h0] at hz
   set f : ℍ → ℝ≥0∞ := (cayleyDisc ⁻¹' S).indicator 1 with hf
   have hfm : Measurable f :=
     measurable_one.indicator (continuous_cayleyDisc.measurable hSm)
   have hco := Monotonicity.lintegral_mul_enorm_mgradient_eq hUo hsm hcrit hfm
   have hlow : ENNReal.ofReal (4 * Real.pi * √(s * (1 + s))) * ENNReal.ofReal (t₁ - t₂) ≤
       ∫⁻ t : ℝ, ∫⁻ x in U ∩ h ⁻¹' {t}, f x
-        ∂Monotonicity.hypersurfaceMeasure 𝓘(ℝ, ℂ) ℍ := by
-    rw [← Real.volume_Ioo, ← setLIntegral_const]
-    refine le_trans ?_ (setLIntegral_le_lintegral (Ioo t₂ t₁) _)
-    refine lintegral_mono_ae ?_
-    rw [ae_restrict_iff' measurableSet_Ioo]
-    filter_upwards [hreg] with t ht htI
-    have ht0 : 0 < t := ht₂.trans_lt htI.1
-    have hset : U ∩ h ⁻¹' {t} = {τ | |u (cayleyDisc τ)| = t} := by
-      ext τ
-      refine ⟨fun hτ ↦ hτ.2, fun hτ ↦ ⟨⟨abs_pos.1 (ht0.trans_eq (Eq.symm hτ)), ?_⟩, hτ⟩⟩
-      have hw : ‖cayleyDisc τ‖ < 1 := UpperHalfPlane.norm_discCoordinate_lt_one _ _
-      have h3 : 0 < 1 - ‖cayleyDisc τ‖ ^ 2 :=
-        sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
-      exact mul_pos (half_pos h3) (norm_pos_iff.2 (ht _ hτ))
-    have hone : ∫⁻ x in U ∩ h ⁻¹' {t}, f x ∂Monotonicity.hypersurfaceMeasure 𝓘(ℝ, ℂ) ℍ =
-        Monotonicity.hypersurfaceMeasure 𝓘(ℝ, ℂ) ℍ {τ | |u (cayleyDisc τ)| = t} := by
-      rw [hset, ← setLIntegral_one]
-      refine setLIntegral_congr_fun
-        (isClosed_eq hcont.abs continuous_const).measurableSet fun τ hτ ↦ ?_
-      have : τ ∈ cayleyDisc ⁻¹' S := by
-        change t₂ < |u (cayleyDisc τ)| ∧ |u (cayleyDisc τ)| < t₁
-        rwa [show |u (cayleyDisc τ)| = t from hτ]
-      rw [hf, indicator_of_mem this, Pi.one_apply]
-    rw [hone]
-    exact le_hypersurfaceMeasure_level hu hcs hsub ht0 hs ht (hmass t htI.2 ht0.le)
+        ∂Monotonicity.hypersurfaceMeasure 𝓘(ℝ, ℂ) ℍ :=
+    le_lintegral_level hu hcs hsub ht₂ hs hmass
   have hup : ∫⁻ x in U, f x * ‖mgradient 𝓘(ℝ, ℂ) h x‖ₑ ∂riemannianVolume 𝓘(ℝ, ℂ) ℍ ≤
       ENNReal.ofReal (4 * Real.pi) *
         ∫⁻ w in S, ENNReal.ofReal (hypGradNorm u w) ∂moebiusMeasure := by
@@ -611,7 +646,222 @@ private lemma exists_hypGradNorm_le {u : ℂ → ℝ} (hu : ContDiff ℝ ∞ u) 
     exact (mul_le_of_le_one_left (norm_nonneg _) h2).trans (hΛ w)
   exact ⟨Λ, hΛ0, fun w ↦ (key w).1, fun w ↦ (key w).2⟩
 
-/-- **Steps 2 and 3**: the decreasing rearrangement `v` of `|u|` in the hyperbolic plane. -/
+/-- The decreasing rearrangement of `|u|` in the hyperbolic plane. -/
+private def hypRearr (u : ℂ → ℝ) : ℝ → ℝ := decRearr moebiusMeasure fun w ↦ |u w|
+
+/-- The Dirichlet integral of `u` over the superlevel set `{|u| > v σ}`. -/
+private def levelEnergy (u : ℂ → ℝ) (σ : ℝ) : ℝ≥0∞ :=
+  ∫⁻ w in {w | hypRearr u σ < |u w|}, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure
+
+section Level
+
+variable {u : ℂ → ℝ}
+
+private lemma continuous_hypGradNorm (hu : ContDiff ℝ ∞ u) : Continuous (hypGradNorm u) := by
+  have hfd : Continuous (fderiv ℝ u) := hu.continuous_fderiv (by simp)
+  unfold hypGradNorm
+  fun_prop
+
+private lemma exists_abs_le (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u) :
+    ∃ C, ∀ w, |u w| ≤ C :=
+  hcs.exists_bound_of_continuous hu.continuous
+
+private lemma moebiusMeasure_pos_abs_ne_top (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) : moebiusMeasure {w | 0 < |u w|} ≠ ⊤ :=
+  ne_top_of_le_ne_top (moebiusMeasure_lt_top_of_isCompact hcs hsub).ne
+    (measure_mono fun _ hw ↦ subset_tsupport u (abs_pos.1 hw))
+
+private lemma antitone_hypRearr (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u) :
+    Antitone (hypRearr u) := by
+  obtain ⟨C, hC⟩ := exists_abs_le hu hcs
+  exact antitone_decRearr hC
+
+private lemma lintegral_hypGradNorm_sq_ne_top (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) :
+    ∫⁻ w, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure ≠ ⊤ := by
+  obtain ⟨Λ, _, hF0, hFΛ⟩ := exists_hypGradNorm_le hu hcs hsub
+  refine ne_top_of_le_ne_top (ENNReal.mul_ne_top (ENNReal.ofReal_ne_top (r := Λ ^ 2))
+    (moebiusMeasure_lt_top_of_isCompact hcs hsub).ne) ?_
+  rw [← lintegral_indicator_const (isClosed_tsupport u).measurableSet]
+  refine lintegral_mono fun w ↦ ?_
+  by_cases hw : w ∈ tsupport u
+  · rw [indicator_of_mem hw]
+    exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hF0 w) (hFΛ w) 2)
+  · have : fderiv ℝ u w = 0 :=
+      image_eq_zero_of_notMem_tsupport fun h ↦ hw (tsupport_fderiv_subset ℝ h)
+    simp [hypGradNorm, this]
+
+/-- The band inequality for the rearrangement, with the Dirichlet integral over the band. -/
+private lemma ofReal_mul_sq_sub_le (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) {x y : ℝ} (hx : 0 < x) (h : hypRearr u y < hypRearr u x) :
+    ENNReal.ofReal (x * (1 + x) * (hypRearr u x - hypRearr u y) ^ 2) ≤
+      (∫⁻ w in {w | hypRearr u y < |u w| ∧ |u w| < hypRearr u x},
+        ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure) * ENNReal.ofReal (y - x) := by
+  set v := hypRearr u
+  set F := hypGradNorm u
+  set S := {w | v y < |u w| ∧ |u w| < v x}
+  obtain ⟨C, hC⟩ := exists_abs_le hu hcs
+  obtain ⟨_, _, hF0, _⟩ := exists_hypGradNorm_le hu hcs hsub
+  have hF : Continuous F := continuous_hypGradNorm hu
+  have h1 := le_lintegral_band hu hcs hsub (t₁ := v x) (t₂ := v y) (decRearr_nonneg y) hx hF
+    fun t ht ht0 ↦ (lt_decRearr_iff hC ht0).1 ht
+  have hvol : moebiusMeasure S ≤ ENNReal.ofReal (y - x) :=
+    measure_band_decRearr_le hC hu.continuous.abs.measurable
+      (moebiusMeasure_pos_abs_ne_top hcs hsub) hx h
+  have h5 := sq_lintegral_le (moebiusMeasure.restrict S)
+    (g := fun w ↦ ENNReal.ofReal (F w)) hF.measurable.ennreal_ofReal.aemeasurable
+  rw [Measure.restrict_apply_univ] at h5
+  have h6 : ∫⁻ w in S, ENNReal.ofReal (F w) ^ 2 ∂moebiusMeasure =
+      ∫⁻ w in S, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure :=
+    lintegral_congr fun w ↦ (ENNReal.ofReal_pow (hF0 w) 2).symm
+  rw [h6] at h5
+  refine le_trans (le_of_eq ?_) ((pow_le_pow_left h1 2).trans
+    (h5.trans (mul_le_mul_right hvol _)))
+  rw [← ENNReal.ofReal_pow (mul_nonneg (Real.sqrt_nonneg _) (sub_nonneg.2 h.le)), mul_pow,
+    Real.sq_sqrt (by positivity)]
+
+/-- The band inequality with the increment of `levelEnergy`. -/
+private lemma mul_sq_sub_le_levelEnergy (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) {x y : ℝ} (hx : 0 < x) (hxy : x < y) :
+    x * (1 + x) * (hypRearr u x - hypRearr u y) ^ 2 ≤
+      ((levelEnergy u y).toReal - (levelEnergy u x).toReal) * (y - x) := by
+  set v := hypRearr u with hv
+  set D := levelEnergy u with hD
+  have hanti : Antitone v := antitone_hypRearr hu hcs
+  have hDfin : ∀ σ, D σ ≠ ⊤ := fun σ ↦
+    ne_top_of_le_ne_top (lintegral_hypGradNorm_sq_ne_top hu hcs hsub)
+      (setLIntegral_le_lintegral _ _)
+  have hDmono : Monotone D := fun a b hab ↦
+    lintegral_mono_set fun w hw ↦ (hanti hab).trans_lt hw
+  rcases (hanti hxy.le).eq_or_lt with h | h
+  · rw [h, sub_self, zero_pow two_ne_zero, mul_zero]
+    exact mul_nonneg
+      (sub_nonneg.2 (ENNReal.toReal_mono (hDfin y) (hDmono hxy.le))) (sub_nonneg.2 hxy.le)
+  have h1 := ofReal_mul_sq_sub_le hu hcs hsub hx h
+  rw [← hv] at h1
+  set S := {w | v y < |u w| ∧ |u w| < v x}
+  have h2 : (∫⁻ w in S, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure) + D x ≤ D y := by
+    simp only [hD, levelEnergy, ← hv]
+    rw [← lintegral_union (measurableSet_lt measurable_const hu.continuous.abs.measurable)]
+    · exact lintegral_mono_set (union_subset (fun w hw ↦ hw.1) fun w hw ↦ h.trans hw)
+    · exact Set.disjoint_left.2 fun w hw hw' ↦ (hw.2.trans hw').false
+  have h3 := ENNReal.le_sub_of_add_le_right (hDfin x) h2
+  have h4 := h1.trans (mul_le_mul_left h3 _)
+  have h5 := ENNReal.toReal_mono
+    (ENNReal.mul_ne_top (ENNReal.sub_ne_top (hDfin y)) ENNReal.ofReal_ne_top) h4
+  rwa [ENNReal.toReal_mul, ENNReal.toReal_sub_of_le (hDmono hxy.le) (hDfin y),
+    ENNReal.toReal_ofReal (sub_pos.2 hxy).le,
+    ENNReal.toReal_ofReal (mul_nonneg (by positivity) (sq_nonneg _))] at h5
+
+/-- The band inequality when `|∇_H u| ≤ Λ`. -/
+private lemma sqrt_mul_sub_le (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) {Λ : ℝ} (hΛ0 : 0 ≤ Λ) (hFΛ : ∀ w, hypGradNorm u w ≤ Λ)
+    {x y : ℝ} (hx : 0 < x) (hxy : x < y) :
+    √(x * (1 + x)) * (hypRearr u x - hypRearr u y) ≤ Λ * (y - x) := by
+  set v := hypRearr u with hv
+  have hanti : Antitone v := antitone_hypRearr hu hcs
+  obtain ⟨_, _, hF0, _⟩ := exists_hypGradNorm_le hu hcs hsub
+  have hyx : 0 ≤ y - x := (sub_pos.2 hxy).le
+  rcases (hanti hxy.le).eq_or_lt with h | h
+  · rw [h, sub_self, mul_zero]
+    exact mul_nonneg hΛ0 hyx
+  have h1 := ofReal_mul_sq_sub_le hu hcs hsub hx h
+  rw [← hv] at h1
+  set S := {w | v y < |u w| ∧ |u w| < v x}
+  have hvol : moebiusMeasure S ≤ ENNReal.ofReal (y - x) := by
+    obtain ⟨C, hC⟩ := exists_abs_le hu hcs
+    exact measure_band_decRearr_le hC hu.continuous.abs.measurable
+      (moebiusMeasure_pos_abs_ne_top hcs hsub) hx h
+  have h2 : ∫⁻ w in S, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure ≤
+      ENNReal.ofReal (Λ ^ 2) * ENNReal.ofReal (y - x) := by
+    refine le_trans ?_ (mul_le_mul_right hvol _)
+    rw [← setLIntegral_const]
+    exact lintegral_mono fun w ↦
+      ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hF0 w) (hFΛ w) 2)
+  have h3 := h1.trans (mul_le_mul_left h2 _)
+  rw [← ENNReal.ofReal_mul (sq_nonneg _), ← ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) hyx),
+    ENNReal.ofReal_le_ofReal_iff (mul_nonneg (mul_nonneg (sq_nonneg _) hyx) hyx)] at h3
+  refine (pow_le_pow_iff_left₀ (mul_nonneg (Real.sqrt_nonneg _) (sub_nonneg.2 h.le))
+    (mul_nonneg hΛ0 hyx) two_ne_zero).1 ?_
+  rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity)]
+  exact h3.trans_eq (by ring)
+
+/-- The rearrangement is Lipschitz away from `0`. -/
+private lemma exists_lipschitzOnWith_hypRearr (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) {ε : ℝ} (hε : 0 < ε) :
+    ∃ K : ℝ≥0, LipschitzOnWith K (hypRearr u) (Ici ε) := by
+  set v := hypRearr u with hv
+  obtain ⟨Λ, hΛ0, _, hFΛ⟩ := exists_hypGradNorm_le hu hcs hsub
+  have hsε : 0 < √ε := Real.sqrt_pos.2 hε
+  refine ⟨(Λ / √ε).toNNReal, LipschitzOnWith.of_dist_le_mul fun x hx y hy ↦ ?_⟩
+  rw [Real.coe_toNNReal _ (div_nonneg hΛ0 hsε.le), Real.dist_eq, Real.dist_eq]
+  wlog hxy : x ≤ y generalizing x y
+  · rw [abs_sub_comm (v x), abs_sub_comm x]
+    exact this y hy x hx (le_of_not_ge hxy)
+  rcases hxy.eq_or_lt with rfl | hlt
+  · simp
+  have hx0 : 0 < x := hε.trans_le hx
+  have h1 : √ε ≤ √(x * (1 + x)) := by
+    refine Real.sqrt_le_sqrt ((mem_Ici.1 hx).trans ?_)
+    nlinarith
+  have h2 := sqrt_mul_sub_le hu hcs hsub hΛ0 hFΛ hx0 hlt
+  rw [← hv] at h2
+  have h3 : 0 ≤ v x - v y := sub_nonneg.2 (antitone_hypRearr hu hcs hlt.le)
+  rw [abs_of_nonneg h3, abs_sub_comm, abs_of_nonneg (sub_pos.2 hlt).le, div_mul_eq_mul_div,
+    le_div_iff₀ hsε, mul_comm]
+  exact (mul_le_mul_of_nonneg_right h1 h3).trans h2
+
+/-- The inequality for the weighted Dirichlet integral of the rearrangement. -/
+private lemma lintegral_deriv_hypRearr_sq_le (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
+    (hsub : tsupport u ⊆ ball 0 1) :
+    ∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv (hypRearr u) σ ^ 2) ≤
+      ∫⁻ w, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure := by
+  set D := levelEnergy u
+  have hDfin : ∀ σ, D σ ≠ ⊤ := fun σ ↦
+    ne_top_of_le_ne_top (lintegral_hypGradNorm_sq_ne_top hu hcs hsub)
+      (setLIntegral_le_lintegral _ _)
+  have hDr : Monotone fun σ ↦ (D σ).toReal := fun a b hab ↦
+    ENNReal.toReal_mono (hDfin b)
+      (lintegral_mono_set fun w hw ↦ (antitone_hypRearr hu hcs hab).trans_lt hw)
+  set I : ℕ → Set ℝ := fun n ↦ Icc (1 / ((n : ℝ) + 1)) ((n : ℝ) + 1)
+  have hImono : Monotone I := by
+    intro m n hmn
+    refine Icc_subset_Icc ?_ (by gcongr)
+    gcongr
+  have hU : Ioi (0 : ℝ) = ⋃ n, I n := by
+    ext σ
+    simp only [mem_Ioi, mem_iUnion]
+    constructor
+    · intro hσ
+      obtain ⟨n, hn⟩ := exists_nat_ge (max σ σ⁻¹)
+      refine ⟨n, ?_, ?_⟩
+      · rw [one_div]
+        exact inv_le_of_inv_le₀ hσ (((le_max_right _ _).trans hn).trans (by linarith))
+      · exact ((le_max_left _ _).trans hn).trans (by linarith)
+    · rintro ⟨n, hn⟩
+      exact lt_of_lt_of_le (by positivity) hn.1
+  rw [hU, setLIntegral_iUnion_of_directed _ hImono.directed_le]
+  refine iSup_le fun n ↦ ?_
+  have hpos : ∀ x ∈ I n, 0 < x := fun x hx ↦ lt_of_lt_of_le (by positivity) hx.1
+  have hle : 1 / ((n : ℝ) + 1) ≤ (n : ℝ) + 1 := by
+    have : (1 : ℝ) ≤ (n : ℝ) + 1 := by linarith [n.cast_nonneg (α := ℝ)]
+    exact ((div_le_one (by positivity)).2 this).trans this
+  refine (lintegral_mul_deriv_sq_le hle (p := fun σ ↦ σ * (1 + σ))
+    (D := fun σ ↦ (D σ).toReal) (fun x hx ↦ ?_) ((antitone_hypRearr hu hcs).antitoneOn _)
+    (hDr.monotoneOn _)
+    fun x hx y _ hxy ↦ mul_sq_sub_le_levelEnergy hu hcs hsub (hpos x hx) hxy).trans ?_
+  · have := hpos x hx
+    positivity
+  · refine (ENNReal.ofReal_le_ofReal (sub_le_self _ ENNReal.toReal_nonneg)).trans ?_
+    rw [ENNReal.ofReal_toReal (hDfin _)]
+    exact setLIntegral_le_lintegral _ _
+
+end Level
+
+/-- **The decreasing rearrangement in the hyperbolic plane**: a smooth function `u` with compact
+support in the disc has a nonincreasing `v` on `(0, ∞)`, bounded, with bounded support and Lipschitz
+away from `0`, such that `∫ σ(1+σ) v'² dσ ≤ ∫ |∇_H u|² dμ` and `∫ v^k dσ = ∫ |u|^k dμ` for every
+`k > 0`. -/
 theorem exists_hypRearrangement {u : ℂ → ℝ} (hu : ContDiff ℝ ∞ u) (hcs : HasCompactSupport u)
     (hsub : tsupport u ⊆ ball 0 1) :
     ∃ (v : ℝ → ℝ) (M C : ℝ), AntitoneOn v (Ioi 0) ∧ (∀ σ > 0, 0 ≤ v σ) ∧ (∀ σ > 0, v σ ≤ C) ∧
@@ -620,189 +870,15 @@ theorem exists_hypRearrangement {u : ℂ → ℝ} (hu : ContDiff ℝ ∞ u) (hcs
         ∫⁻ w, ENNReal.ofReal (hypGradNorm u w ^ 2) ∂moebiusMeasure ∧
       ∀ k : ℝ, 0 < k → ∫⁻ σ in Ioi 0, ENNReal.ofReal (v σ ^ k) =
         ∫⁻ w, ENNReal.ofReal (|u w| ^ k) ∂moebiusMeasure := by
-  set F := hypGradNorm u with hFdef
-  have hfd : Continuous (fderiv ℝ u) := hu.continuous_fderiv (by simp)
-  have hF : Continuous F := by
-    rw [hFdef]
-    unfold hypGradNorm
-    fun_prop
-  have hfm : Measurable fun w ↦ |u w| := hu.continuous.abs.measurable
-  obtain ⟨C, hC⟩ : ∃ C, ∀ w, |u w| ≤ C := by
-    obtain ⟨C, hC⟩ := hcs.exists_bound_of_continuous hu.continuous
-    exact ⟨C, hC⟩
-  obtain ⟨Λ, hΛ0, hF0, hFΛ⟩ := exists_hypGradNorm_le hu hcs hsub
-  have hKfin : moebiusMeasure (tsupport u) ≠ ⊤ := by
-    have h1 := (isCompact_preimage_cayleyDisc hcs hsub).measure_lt_top
-      (μ := riemannianVolume 𝓘(ℝ, ℂ) ℍ)
-    rw [volume_preimage_cayleyDisc (isClosed_tsupport u).measurableSet] at h1
-    intro htop
-    rw [htop, ENNReal.mul_top (by simp [Real.pi_pos])] at h1
-    exact h1.false
-  have hfin : moebiusMeasure {w | 0 < |u w|} ≠ ⊤ :=
-    ne_top_of_le_ne_top hKfin (measure_mono fun w hw ↦ subset_tsupport u (abs_pos.1 hw))
-  set v := decRearr moebiusMeasure (fun w ↦ |u w|)
-  have hanti : Antitone v := antitone_decRearr hC
-  have htot : ∫⁻ w, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure ≠ ⊤ := by
-    refine ne_top_of_le_ne_top (ENNReal.mul_ne_top (ENNReal.ofReal_ne_top (r := Λ ^ 2)) hKfin) ?_
-    rw [← lintegral_indicator_const (isClosed_tsupport u).measurableSet]
-    refine lintegral_mono fun w ↦ ?_
-    by_cases hw : w ∈ tsupport u
-    · rw [indicator_of_mem hw]
-      exact ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hF0 w) (hFΛ w) 2)
-    · have : fderiv ℝ u w = 0 :=
-        image_eq_zero_of_notMem_tsupport fun h ↦ hw (tsupport_fderiv_subset ℝ h)
-      simp [hFdef, hypGradNorm, this]
-  set D : ℝ → ℝ≥0∞ := fun σ ↦
-    ∫⁻ w in {w | v σ < |u w|}, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure with hD
-  have hDfin : ∀ σ, D σ ≠ ⊤ := fun σ ↦ ne_top_of_le_ne_top htot (setLIntegral_le_lintegral _ _)
-  have hDmono : Monotone D := fun a b hab ↦
-    lintegral_mono_set fun w hw ↦ (hanti hab).trans_lt hw
-  have hDr : Monotone fun σ ↦ (D σ).toReal := fun a b hab ↦
-    ENNReal.toReal_mono (hDfin b) (hDmono hab)
-  -- the band inequality
-  have band : ∀ x y : ℝ, 0 < x → x < y → v y < v x →
-      let S := {w | v y < |u w| ∧ |u w| < v x}
-      ENNReal.ofReal (x * (1 + x) * (v x - v y) ^ 2) ≤
-        (∫⁻ w in S, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure) * ENNReal.ofReal (y - x) := by
-    intro x y hx _ hvlt S
-    have h1 := le_lintegral_band hu hcs hsub (t₁ := v x) (decRearr_nonneg y : 0 ≤ v y) hx hF
-      fun t ht ht0 ↦ (lt_decRearr_iff hC ht0).1 ht
-    have hvol : moebiusMeasure S ≤ ENNReal.ofReal (y - x) := by
-      have hpos : 0 < v x := (decRearr_nonneg y).trans_lt hvlt
-      have h2 := ofReal_le_measure_decRearr_le hC hfm hfin hpos
-      have h3 := measure_decRearr_lt (μ := moebiusMeasure) hC y
-      have h4 : moebiusMeasure S + moebiusMeasure {w | v x ≤ |u w|} ≤
-          moebiusMeasure {w | v y < |u w|} := by
-        rw [← measure_union _ (measurableSet_le measurable_const hfm)]
-        · refine measure_mono (union_subset (fun w hw ↦ hw.1) fun w hw ↦ ?_)
-          exact hvlt.trans_le hw
-        · exact Set.disjoint_left.2 fun w hw hw' ↦ (hw.2.trans_le hw').false
-      rw [ENNReal.ofReal_sub _ hx.le]
-      exact ENNReal.le_sub_of_add_le_right ENNReal.ofReal_ne_top
-        ((add_le_add le_rfl h2).trans (h4.trans h3))
-    have h5 := sq_lintegral_le (moebiusMeasure.restrict S)
-      (g := fun w ↦ ENNReal.ofReal (F w)) hF.measurable.ennreal_ofReal.aemeasurable
-    rw [Measure.restrict_apply_univ] at h5
-    have h6 : ∫⁻ w in S, ENNReal.ofReal (F w) ^ 2 ∂moebiusMeasure =
-        ∫⁻ w in S, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure :=
-      lintegral_congr fun w ↦ (ENNReal.ofReal_pow (hF0 w) 2).symm
-    rw [h6] at h5
-    refine le_trans (le_of_eq ?_) ((pow_le_pow_left h1 2).trans
-      (h5.trans (mul_le_mul_right hvol _)))
-    rw [← ENNReal.ofReal_pow
-        (mul_nonneg (Real.sqrt_nonneg _) (sub_nonneg.2 hvlt.le)), mul_pow,
-      Real.sq_sqrt (by positivity)]
-  have bandD : ∀ x y : ℝ, 0 < x → x < y →
-      x * (1 + x) * (v x - v y) ^ 2 ≤ ((D y).toReal - (D x).toReal) * (y - x) := by
-    intro x y hx hxy
-    rcases (hanti hxy.le).eq_or_lt with h | h
-    · rw [h, sub_self, zero_pow two_ne_zero, mul_zero]
-      exact mul_nonneg (sub_nonneg.2 (hDr hxy.le)) (sub_nonneg.2 hxy.le)
-    have h1 := band x y hx hxy h
-    set S := {w | v y < |u w| ∧ |u w| < v x}
-    have h2 : (∫⁻ w in S, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure) + D x ≤ D y := by
-      rw [hD]
-      dsimp only
-      rw [← lintegral_union (measurableSet_lt measurable_const hfm)]
-      · refine lintegral_mono_set (union_subset (fun w hw ↦ hw.1) fun w hw ↦ ?_)
-        exact h.trans hw
-      · exact Set.disjoint_left.2 fun w hw hw' ↦ (hw.2.trans hw').false
-    have h3 := ENNReal.le_sub_of_add_le_right (hDfin x) h2
-    have h4 := h1.trans (mul_le_mul_left h3 _)
-    have h5 := ENNReal.toReal_mono
-      (ENNReal.mul_ne_top (ENNReal.sub_ne_top (hDfin y)) ENNReal.ofReal_ne_top) h4
-    rwa [ENNReal.toReal_mul, ENNReal.toReal_sub_of_le (hDmono hxy.le) (hDfin y),
-      ENNReal.toReal_ofReal (sub_pos.2 hxy).le,
-      ENNReal.toReal_ofReal (mul_nonneg (by positivity) (sq_nonneg _))] at h5
-  have bandΛ : ∀ x y : ℝ, 0 < x → x < y → √(x * (1 + x)) * (v x - v y) ≤ Λ * (y - x) := by
-    intro x y hx hxy
-    have hyx : 0 ≤ y - x := (sub_pos.2 hxy).le
-    rcases (hanti hxy.le).eq_or_lt with h | h
-    · rw [h, sub_self, mul_zero]
-      exact mul_nonneg hΛ0 hyx
-    have h1 := band x y hx hxy h
-    set S := {w | v y < |u w| ∧ |u w| < v x}
-    have hvol : moebiusMeasure S ≤ ENNReal.ofReal (y - x) := by
-      have hpos : 0 < v x := (decRearr_nonneg y).trans_lt h
-      have h2 := ofReal_le_measure_decRearr_le hC hfm hfin hpos
-      have h3 := measure_decRearr_lt (μ := moebiusMeasure) hC y
-      have h4 : moebiusMeasure S + moebiusMeasure {w | v x ≤ |u w|} ≤
-          moebiusMeasure {w | v y < |u w|} := by
-        rw [← measure_union _ (measurableSet_le measurable_const hfm)]
-        · refine measure_mono (union_subset (fun w hw ↦ hw.1) fun w hw ↦ ?_)
-          exact h.trans_le hw
-        · exact Set.disjoint_left.2 fun w hw hw' ↦ (hw.2.trans_le hw').false
-      rw [ENNReal.ofReal_sub _ hx.le]
-      exact ENNReal.le_sub_of_add_le_right ENNReal.ofReal_ne_top
-        ((add_le_add le_rfl h2).trans (h4.trans h3))
-    have h2 : ∫⁻ w in S, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure ≤
-        ENNReal.ofReal (Λ ^ 2) * ENNReal.ofReal (y - x) := by
-      refine le_trans ?_ (mul_le_mul_right hvol _)
-      rw [← setLIntegral_const]
-      exact lintegral_mono fun w ↦
-        ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (hF0 w) (hFΛ w) 2)
-    have h3 := h1.trans (mul_le_mul_left h2 _)
-    rw [← ENNReal.ofReal_mul (sq_nonneg _), ← ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) hyx),
-      ENNReal.ofReal_le_ofReal_iff (mul_nonneg (mul_nonneg (sq_nonneg _) hyx) hyx)] at h3
-    refine (pow_le_pow_iff_left₀ (mul_nonneg (Real.sqrt_nonneg _) (sub_nonneg.2 h.le))
-      (mul_nonneg hΛ0 hyx) two_ne_zero).1 ?_
-    rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity)]
-    exact h3.trans_eq (by ring)
-  have hlip : ∀ ε > 0, ∃ K : ℝ≥0, LipschitzOnWith K v (Ici ε) := by
-    intro ε hε
-    have hsε : 0 < √ε := Real.sqrt_pos.2 hε
-    refine ⟨(Λ / √ε).toNNReal, LipschitzOnWith.of_dist_le_mul fun x hx y hy ↦ ?_⟩
-    rw [Real.coe_toNNReal _ (div_nonneg hΛ0 hsε.le), Real.dist_eq, Real.dist_eq]
-    wlog hxy : x ≤ y generalizing x y
-    · rw [abs_sub_comm (v x), abs_sub_comm x]
-      exact this y hy x hx (le_of_not_ge hxy)
-    rcases hxy.eq_or_lt with rfl | hlt
-    · simp
-    have hx0 : 0 < x := hε.trans_le hx
-    have h1 : √ε ≤ √(x * (1 + x)) := by
-      refine Real.sqrt_le_sqrt ((mem_Ici.1 hx).trans ?_)
-      nlinarith
-    have h2 := bandΛ x y hx0 hlt
-    have h3 : 0 ≤ v x - v y := sub_nonneg.2 (hanti hlt.le)
-    rw [abs_of_nonneg h3, abs_sub_comm, abs_of_nonneg (sub_pos.2 hlt).le, div_mul_eq_mul_div,
-      le_div_iff₀ hsε, mul_comm]
-    exact (mul_le_mul_of_nonneg_right h1 h3).trans h2
-  have hder : ∫⁻ σ in Ioi 0, ENNReal.ofReal (σ * (1 + σ) * deriv v σ ^ 2) ≤
-      ∫⁻ w, ENNReal.ofReal (F w ^ 2) ∂moebiusMeasure := by
-    set I : ℕ → Set ℝ := fun n ↦ Icc (1 / ((n : ℝ) + 1)) ((n : ℝ) + 1)
-    have hImono : Monotone I := by
-      intro m n hmn
-      refine Icc_subset_Icc ?_ (by gcongr)
-      gcongr
-    have hU : Ioi (0 : ℝ) = ⋃ n, I n := by
-      ext σ
-      simp only [mem_Ioi, mem_iUnion]
-      constructor
-      · intro hσ
-        obtain ⟨n, hn⟩ := exists_nat_ge (max σ σ⁻¹)
-        refine ⟨n, ?_, ?_⟩
-        · rw [one_div]
-          exact inv_le_of_inv_le₀ hσ (((le_max_right _ _).trans hn).trans (by linarith))
-        · exact ((le_max_left _ _).trans hn).trans (by linarith)
-      · rintro ⟨n, hn⟩
-        exact lt_of_lt_of_le (by positivity) hn.1
-    rw [hU, setLIntegral_iUnion_of_directed _ hImono.directed_le]
-    refine iSup_le fun n ↦ ?_
-    have hpos : ∀ x ∈ I n, 0 < x := fun x hx ↦ lt_of_lt_of_le (by positivity) hx.1
-    have hle : 1 / ((n : ℝ) + 1) ≤ (n : ℝ) + 1 := by
-      have : (1 : ℝ) ≤ (n : ℝ) + 1 := by linarith [n.cast_nonneg (α := ℝ)]
-      exact ((div_le_one (by positivity)).2 this).trans this
-    refine (lintegral_mul_deriv_sq_le hle (p := fun σ ↦ σ * (1 + σ))
-      (D := fun σ ↦ (D σ).toReal) (fun x hx ↦ ?_) (hanti.antitoneOn _) (hDr.monotoneOn _)
-      fun x hx y _ hxy ↦ bandD x y (hpos x hx) hxy).trans ?_
-    · have := hpos x hx
-      positivity
-    · refine (ENNReal.ofReal_le_ofReal (sub_le_self _ ENNReal.toReal_nonneg)).trans ?_
-      rw [ENNReal.ofReal_toReal (hDfin _)]
-      exact setLIntegral_le_lintegral _ _
-  refine ⟨v, (moebiusMeasure {w | 0 < |u w|}).toReal, max C 0, hanti.antitoneOn _,
-    fun σ _ ↦ decRearr_nonneg σ, fun σ _ ↦ decRearr_le hC σ, fun σ hσ ↦ ?_, hlip, hder,
-    fun k hk ↦ lintegral_decRearr_rpow hC hfm (fun w ↦ abs_nonneg _) hfin hk⟩
+  obtain ⟨C, hC⟩ := exists_abs_le hu hcs
+  have hfin := moebiusMeasure_pos_abs_ne_top hcs hsub
+  refine ⟨hypRearr u, (moebiusMeasure {w | 0 < |u w|}).toReal, max C 0,
+    (antitone_hypRearr hu hcs).antitoneOn _, fun σ _ ↦ decRearr_nonneg σ,
+    fun σ _ ↦ decRearr_le hC σ, fun σ hσ ↦ ?_,
+    fun ε hε ↦ exists_lipschitzOnWith_hypRearr hu hcs hsub hε,
+    lintegral_deriv_hypRearr_sq_le hu hcs hsub,
+    fun k hk ↦ lintegral_decRearr_rpow hC hu.continuous.abs.measurable (fun w ↦ abs_nonneg _)
+      hfin hk⟩
   exact decRearr_eq_zero ((ENNReal.le_ofReal_iff_toReal_le hfin
     (ENNReal.toReal_nonneg.trans hσ)).2 hσ)
 

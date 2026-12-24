@@ -10,18 +10,17 @@ The paper takes a minimising sequence, a compactness theorem that is false for f
 `u₀ ∈ W`: `u₀² (1-|w|²)^{-2}` and `|∇u₀|²` are `≤ C(1-|w|²)^{α-2}`, integrable; take `U_n = χ_nu₀`, `χ_n = χ(n(1-|w|²))`, `χ` smooth, `0` on `(-∞,1]`, `1` on `[2,∞)`: `|∇χ_n| ≤ C/(1-|w|²)` on its support `1-|w|² ≤ 2/n`; dominated convergence.
 
 ## Step 2: transport to the upper half-plane
-Let `u ∈ C_c^∞(𝔻)`, `ũ = u ∘ UpperHalfPlane.discCoordinate I` on `ℍ`. The area of `ℍ` is `4πμ` (`Monotonicity.map_riemannianVolume_upperHalfPlane_eq`). Conformal invariance: `‖mgradient ũ τ‖ = (1-|w|²)/2·‖fderiv ℝ u w‖`, `w = discCoordinate I τ`: `‖mgradient (g ∘ coe) τ‖ = τ.im·‖fderiv ℝ g τ‖` is proved in `scratch/rv4_grad.lean` (copy it);
-then the chain rule for the Cayley map `C`: `|C'(τ)| = 2/|τ+i|²`, `1-|C(τ)|² = 4 Im τ/|τ+i|²` (private `one_sub_norm_sq_cayley` of `Monotonicity/Applications/SU11Model.lean`: copy).
+Let `u ∈ C_c^∞(𝔻)`, `ũ = u ∘ UpperHalfPlane.discCoordinate I` on `ℍ`. The area of `ℍ` is `4πμ` (`Monotonicity.map_riemannianVolume_upperHalfPlane_eq`). Conformal invariance: `‖mgradient ũ τ‖ = (1-|w|²)/2·‖fderiv ℝ u w‖`, `w = discCoordinate I τ`. It follows from `‖mgradient (g ∘ coe) τ‖ = τ.im·‖fderiv ℝ g τ‖`
+and the chain rule for the Cayley map `C`: `|C'(τ)| = 2/|τ+i|²`, `1-|C(τ)|² = 4 Im τ/|τ+i|²`.
 
-## Step 3: rearrangement (band inequality of the referee rv4)
-We work with `|ũ|` on the open set `{ũ ≠ 0}`, where it is smooth; `{|ũ| ≥ r}` is compact for `r > 0`. So no decomposition in positive and negative parts is needed. `m(t) = μ{|u| > t}`, `v = u*`, `u*(σ) = inf{t ≥ 0 : m(t) ≤ σ}` for `σ > 0`: nonincreasing, bounded, `0` for `σ ≥ M = μ{u ≠ 0}`, `∫|u|^kdμ = ∫₀^∞v^kdσ` for `k > 0`.
-(`TauCeti.MeasureTheory.Function.DecreasingRearrangement` is not compiled in the store: copy the definition and the few lemmas needed, with a provenance line, or prove them for this case.) `p(σ) = σ(1+σ)`, `D(σ) = ∫_{|u| > v(σ)}|∇_Hu|²dμ`: nondecreasing, `≤ ∫|∇_Hu|²dμ`.
+## Step 3: rearrangement (the band inequality)
+We work with `|ũ|` on the open set `{ũ ≠ 0}`, where it is smooth; `{|ũ| ≥ r}` is compact for `r > 0`. So no decomposition in positive and negative parts is needed. `m(t) = μ{|u| > t}`, `v = u*`, `u*(σ) = inf{t ≥ 0 : m(t) ≤ σ}` for `σ > 0`: nonincreasing, bounded, `0` for `σ ≥ M = μ{u ≠ 0}`, `∫|u|^kdμ = ∫₀^∞v^kdσ` for `k > 0`. Let `p(σ) = σ(1+σ)`, `D(σ) = ∫_{|u| > v(σ)}|∇_Hu|²dμ`: nondecreasing, `≤ ∫|∇_Hu|²dμ`.
 
 **Band inequality.** For `0 < σ₁ < σ₂`: `p(σ₁)(v(σ₁)-v(σ₂))² ≤ (D(σ₂)-D(σ₁))(σ₂-σ₁)`.
-*Proof.* Let `t₁ = v(σ₁) > t₂ = v(σ₂)` (otherwise trivial), `S = {t₂ < |ũ| < t₁}`. For a.e. `t ∈ (t₂,t₁)`: `t` is a regular value of `u` and of `-u` (`ContDiff.ae_forall_surjective_fderiv`, `TauCeti.Analysis.Calculus.Sard.OutermostStratum`), so `{|ũ| > t}` has compact closure and smooth boundary (private `hasSmoothBoundary_superlevel`, `Monotonicity/Geometry/Morse.lean:706`: copy), and `σ₁ < m(t) < ∞`.
+*Proof.* Let `t₁ = v(σ₁) > t₂ = v(σ₂)` (otherwise trivial), `S = {t₂ < |ũ| < t₁}`. For a.e. `t ∈ (t₂,t₁)`: `t` is a regular value of `u` and of `-u` (`ContDiff.ae_forall_surjective_fderiv`, `TauCeti.Analysis.Calculus.Sard.OutermostStratum`), so `{|ũ| > t}` has compact closure and smooth boundary (`hasSmoothBoundary_superlevel`), and `σ₁ < m(t) < ∞`.
 By `isoperimetricInequality_upperHalfPlane_poincare` the length of `{|ũ| = t}` is at least `4π√p(m(t)) ≥ 4π√p(σ₁)`. Coarea (`Monotonicity.lintegral_mul_enorm_mgradient_eq` on `{ũ ≠ 0, ∇ũ ≠ 0}`, weight `1_S`) and Cauchy-Schwarz: `4π√p(σ₁)(t₁-t₂) ≤ ∫_S|∇ũ| ≤ (∫_S|∇ũ|²)^{1/2}|S|^{1/2}`.
 Finally `|S| = 4π(m(t₂) - μ{|u| ≥ t₁}) ≤ 4π(σ₂-σ₁)`, as `m(v(σ₂)) ≤ σ₂` and `μ{|u| ≥ t₁} = lim_{t↑t₁}m(t) ≥ σ₁`; and `∫_S|∇ũ|² ≤ 4π(D(σ₂)-D(σ₁))`. ∎
-Consequences. (i) If `|∇_Hu| ≤ Λ`, then `√p(σ₁)(v(σ₁)-v(σ₂)) ≤ Λ(σ₂-σ₁)`: `v` is Lipschitz on `[ε,∞)`. (ii) `v`, `D` are monotone, so differentiable a.e., `p v'² ≤ D'` a.e., and `∫₀^∞p v'²dσ ≤ ∫|∇_Hu|²dμ`: theorem `band` in `scratch/rv4_check.lean`, proved, copy it.
+Consequences. (i) If `|∇_Hu| ≤ Λ`, then `√p(σ₁)(v(σ₁)-v(σ₂)) ≤ Λ(σ₂-σ₁)`: `v` is Lipschitz on `[ε,∞)`. (ii) `v`, `D` are monotone, so differentiable a.e., `p v'² ≤ D'` a.e., and `∫₀^∞p v'²dσ ≤ ∫|∇_Hu|²dμ`.
 
 So (S) follows from (R) = `radial_sobolev` in `Variational/Radial.lean`: for `v ≥ 0` nonincreasing and bounded on `(0,∞)`, Lipschitz on `[ε,∞)` for every `ε > 0`, `0` for `σ ≥ M`:
 `∫₀^∞σ(1+σ)v'²dσ + λ∫v²dσ ≥ (α/4)(α∫v^sdσ)^{2/s}`, `2/s = α/(α+1)`.  (R)
@@ -40,7 +39,7 @@ Put `x = sin²ψ`, `y = sin^{2α}θ`, `ψ, θ ∈ (0,π/2)`. The claim is `θ'(�
 `((2α-1)cotθ - tanθ)θ' + θ''/θ' = (2α+1)(cotψ - tanψ)`; differentiate again, at the maximum: `K²((2α-1)csc²θ+sec²θ) ≤ (2α+1)(csc²ψ+sec²ψ) = (2α+1)((cotψ-tanψ)²+4) = K²((2α-1)cotθ-tanθ)²/(2α+1) + 4(2α+1)`.
 The difference of the coefficients of `K²` is `2α + [2(2α-1) + 2(2α-1)cot²θ + 2α tan²θ]/(2α+1) ≥ 2α`. So `K² ≤ 4(2α+1)/(2α) = 4+2/α ≤ 4+4/α`. ∎
 Behaviour at the ends: with `W(x) = x(1-x)h²/b(y(x)) = α²θ'²` and `τ = y^{1/α}`: `y ≥ c(1-x)^αx^{α+1}/(α+1)` gives `W ≤ Cx^{1/α}` near `0`; `1-τ ≥ (1-y)/α` and `1-y ≥ cx^α(1-x)^{α+1}/(α+1)` give `W ≤ C(1-x)^α` near `1`.
-The same without trigonometric functions (better for Lean): `P = x(1-x)`, `q = (2α-1)/τ - 1/(1-τ)`, `ℓ = log W`: `ℓ' = (2α+1)(1-2x)/P - qτ'`, `τ'² = Wτ(1-τ)/(α²P)`. At an interior maximum `ℓ' = 0`, `ℓ'' ≤ 0` (this test is proved in `scratch/rv4_check.lean`), so
+The same without trigonometric functions (better for Lean): `P = x(1-x)`, `q = (2α-1)/τ - 1/(1-τ)`, `ℓ = log W`: `ℓ' = (2α+1)(1-2x)/P - qτ'`, `τ'² = Wτ(1-τ)/(α²P)`. At an interior maximum `ℓ' = 0`, `ℓ'' ≤ 0`, so
 `Wτ(1-τ)[-q' - (1-α)q/τ - (1+α)q²/(2α+1)] ≤ 2α²(2α+1)` and `τ(1-τ)[…] = α + ((2α-1)(1+(1-τ)/τ) + ατ/(1-τ))/(2α+1) ≥ α`. So `W ≤ 2α(2α+1) ≤ 4α(α+1)`.
 Hence with `φ` as a function of `x`, (B) follows from
 `(∫φ^sh dx)^{2/s} - ∫φ²h dx ≤ (1/(α(α+1)))∫x(1-x)φ_x²h dx`,  (Bl)
@@ -56,22 +55,22 @@ Integrate by parts on `[ε,R₀]` (`f^{s(1-1/N)}` is locally Lipschitz, the expo
 The constant: `I₁ = ∫V^{s(1-1/N)}r^{N-1}`, `I₂ = ∫V^sr^{N+1}`; by parts `N I₁ = 2(N-1)I₂`, and the ground state identity gives `(N-2)²I₂ = N(N-2)Z`. So `‖f'‖² ≥ N(N-2)Z^{2/N} = S`; as `2cZ = 1`, `S = N(N-2)(2c)^{2/s-1}` is the constant that (Bl) needs. ∎
 
 ## Files
-Part A (one variable, only Mathlib): `Variational/Bliss.lean` (Step 6), `Variational/Compare.lean` (Step 5), `Variational/Radial.lean` (Step 4 and `radial_sobolev`).
-Part B: `Variational/Rearrangement.lean` (Steps 2, 3), `Variational.lean` (definitions, Step 1, `sobolev_inequality`, `lemma5`); it uses `radial_sobolev` as a black box.
-Referee report: `reviews/rv4_variational.md` (table of library declarations).
+* `Variational/Compare.lean`: Step 5.
+* `Variational/Bliss.lean`: Step 6 (the sharp radial Sobolev inequality).
+* `Variational/Radial.lean`: the inequality (R), `radial_sobolev`.
+* `Variational/Rearrangement.lean`: Steps 2 and 3, `exists_hypRearrangement`.
+* `Variational.lean`: the definitions, Step 1, `sobolev_inequality` and `lemma5`.
 
-## Implementation notes (Part B)
-* The sharp inequality (S) is proved for `C_c^∞` functions (private `sobolev_smooth`) and passed to `IsSobolevPair` in the public `sobolev_inequality`.
-* Step 1: measurability of `u` and `G` follows from the definition, as `eLpNorm` is `∞` for functions that are not a.e. strongly measurable. Only `U_n → u` a.e. along a subsequence and the convergence of the two squared norms are used.
-* Step 3: the rearrangement is defined directly, `inf {t ≥ 0 | μ{t < f} ≤ σ}`, with its few lemmas; nothing is copied from Tau Ceti's `DecreasingRearrangement`.
-* SIMPLIFICATION (Step 3): the Cauchy-Schwarz inequality is applied on the disc, `(∫_S|∇_Hu|dμ)² ≤ ∫_S|∇_Hu|²dμ · μ(S)`, after the coarea formula on `ℍ`. It gives the band inequality with `∫_S` in place of `D(σ₂)-D(σ₁)`, from which both consequences (i) and (ii) follow. This is needed for (i): `D(σ₂)-D(σ₁)` includes the level `|u| = v(σ₁)`.
-* The coarea formula is applied on `{u ≠ 0, |∇_H u| > 0}` with `|ũ|`; regular values of `u` and of `-u` come from Sard on `ℂ`.
-* Cut-off of Step 1: `χ_n(w) = Real.smoothTransition ((n+1)(1-|w|²) - 1)`.
-## Implementation notes (Part A: `Variational/{Radial,Bliss,Compare}.lean`)
-`radial_sobolev` is proved (standard axioms only). No step of the written proof of Part A was found wrong.
-* SIMPLIFICATION (Steps 4-6). There is no separate (B) or (Bl). `Radial.lean` uses the single change of variables `σ = y(1/(1+r²))^{-1/α} - 1` and the single function `f(r) = v(σ) x^α τ^{-α/2}` (`x = 1/(1+r²)`, `τ = y^{1/α}`), and compares (R) with (Bl') directly. The integration by parts of Step 4 and the ground state identity of Step 6 become one total derivative `P = v² Q`, `Q = (α/2)σ - (αc/(4(α+1))) x^α (1-x)^{α+1}/y`, and
+## Implementation notes
+The written proof of Steps 4 to 6 is longer than the one in Lean: **the separate inequalities (B) and (Bl) do not appear in the final proof**.
+
+* Steps 4 to 6. `Radial.lean` uses the single change of variables `σ = y(1/(1+r²))^{-1/α} - 1` and the single function `f(r) = v(σ) x^α τ^{-α/2}` (`x = 1/(1+r²)`, `τ = y^{1/α}`), and compares (R) with (Bl') directly. The integration by parts of Step 4 and the ground state identity of Step 6 become one total derivative `P = v² Q`, `Q = (α/2)σ - (αc/(4(α+1))) x^α (1-x)^{α+1}/y`, and
   `σ(1+σ)v_σ²σ' + λv²σ' + P' - K f'² r^{2α+1} = φ_r² (σ(1+σ)^{1-α}/σ' - K x^{2α} r^{2α+1}) ≥ 0`, `φ = v (1+σ)^{α/2}`, `K = c/(8(α+1))`,
   the last inequality being the claim of Step 5. `P → 0` at `0` and `P = 0` beyond the support, so there are no other boundary terms. `c` is `betaConst α`, and `2 c Z = 1`.
-* Step 5 as in the remark "without trigonometric functions" (`betaDensity_sq_le`), with `W ≤ 2α(2α+1)`. Near `0` the bound is `y ≥ c(1-x)^α x^{α+1}/(α+1)`, near `1` Bernoulli's inequality `1 - y ≤ α(1 - τ)`.
-* Step 6 (`bliss_sobolev`): stated with the factor `(∫₀^R f^s r^{N-1})^{(N-2)/N}` for all `N > 2`, normalised inside the proof. No minimum `T_L` is differentiated: integrate by parts on `[ε, T^{-1}(L)]` with `T` and on `[T^{-1}(L), R]` with the constant `L` (`parts_bound`), then `ε → 0` and `L → ∞` by monotone convergence of lower integrals.
-* The case `v = 0` on `(0, ∞)` is separate. Otherwise the support is `(0, M₀]` with `M₀ = sSup {σ > 0 | v σ ≠ 0}`; the sign of `M` plays no role.
+* Step 5 is proved as in the version without trigonometric functions (`betaDensity_sq_le`), with `W ≤ 2α(2α+1)`. Near `0` the bound is `y ≥ c(1-x)^α x^{α+1}/(α+1)`, near `1` Bernoulli's inequality `1 - y ≤ α(1 - τ)`.
+* Step 6 (`bliss_sobolev`) is stated with the factor `(∫₀^R f^s r^{N-1})^{(N-2)/N}` for all `N > 2` and normalised inside the proof. No minimum `T_L` is differentiated: one integrates by parts on `[ε, T^{-1}(L)]` with `T` and on `[T^{-1}(L), R]` with the constant `L`, then lets `ε → 0` and `L → ∞` by monotone convergence.
+* In `radial_sobolev` the case `v = 0` on `(0, ∞)` is separate. Otherwise the support is `(0, M₀]` with `M₀ = sSup {σ > 0 | v σ ≠ 0}`; the sign of `M` plays no role.
+* Step 1. The sharp inequality is proved for smooth functions with compact support and then passed to `IsSobolevPair` in `sobolev_inequality`. Measurability of `u` and `G` follows from the definition, as `eLpNorm` is `∞` for functions that are not a.e. strongly measurable. Only `U_n → u` a.e. along a subsequence and the convergence of the two squared norms are used. The cut-off is `χ_n(w) = Real.smoothTransition ((n+1)(1-|w|²) - 1)`.
+* Step 3. The rearrangement is defined directly, `inf {t ≥ 0 | μ{t < f} ≤ σ}`, with the few lemmas needed (Tau Ceti's `DecreasingRearrangement` was not available in compiled form).
+* Step 3, simplification. The Cauchy-Schwarz inequality is applied on the disc, `(∫_S|∇_Hu|dμ)² ≤ ∫_S|∇_Hu|²dμ · μ(S)`, after the coarea formula on `ℍ`. It gives the band inequality with `∫_S` in place of `D(σ₂)-D(σ₁)`, from which both consequences (i) and (ii) follow. This is needed for (i): `D(σ₂)-D(σ₁)` includes the level `|u| = v(σ₁)`.
+* Step 3. The coarea formula is applied to `|ũ|` on `{u ≠ 0, |∇_H u| > 0}`; regular values of `u` and of `-u` come from Sard's theorem on `ℂ`.
