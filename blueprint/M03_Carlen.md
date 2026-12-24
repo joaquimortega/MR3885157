@@ -10,3 +10,9 @@
    Error: `εu_ε²|f'|²/F_ε² = (ε/F_ε)F_ε^{p-1}|f'|²(1-|w|²)^{2β}`: tends to `0` off the zeros and has the same majorant. Limit: `∫|∇u|² = 2β∫u²(1-|w|²)^{-2}`.
 6. `|∇_H u|²dμ = ¼|∇u|²dA/π`, `u²dμ = u²(1-|w|²)^{-2}dA/π`: the factor is `β/2`. The junk values of `fderiv` at the zeros of `f` do not matter (finitely many zeros in the closed disc if `f ≠ 0`).
 The operator norm of `fderiv ℝ u w : ℂ →L[ℝ] ℝ` is `|∇u|`.
+
+## Implementation notes
+* `trace_fderiv_gradient` and the chain and product rules for the Laplacian are in `ContractiveBergman/TraceGradient.lean`, which `Carlen` and `Sphere/Entropy` import.
+* SIMPLIFICATION. The derivative of `u_ε` is `⟪G_ε, ·⟫` with an explicit vector `G_ε` (`Carlen.Ge`); all pointwise limits and bounds are about `G_ε`, and `‖∇u_ε‖ = ‖G_ε‖` also for `ε = 0` off the zeros.
+* Step 5: `|∇u_ε|²` and the error term are passed to the limit together, in one dominated convergence. With `T_ε = F_ε^{(p-1)/2}|f'|(1-|w|²)^β` the two cases `p ≥ 1`, `p < 1` give the single bound `pT_ε ≤ K + p|f|^{p-1}|f'|(1-|w|²)^β` (`Carlen.mul_Te_le`), and the error term is `(ε/F_ε)·pT_ε²`.
+* The integrability of `(1-|w|²)^γ`, `γ > -1`, is taken from `isProbabilityMeasure_bergmanMeasure`.

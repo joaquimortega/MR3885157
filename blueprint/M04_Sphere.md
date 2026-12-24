@@ -32,3 +32,10 @@ The hypothesis says `Φ_q(r²t)^{1/q} ≤ Φ_p(t)^{1/p}` for `0 < t < 1`, equali
 ## `dilation_two_iff`
 (⇒) `f` polynomial and `le_sqrt_of_contractive` with `p = 2α/(α+1) ≤ q = 2`: `r² ≤ p/2 = α/(α+1)`. (⇐) `bergmanNorm_le_bergmanNorm` with `β = α+1`, `q = 2`: `‖f‖_{α+1,2} ≤ ‖f‖_{α,2α/(α+1)}`; by (5) it is enough that `r^{2k}/c_α(k) ≤ 1/c_{α+1}(k)`;
 `c_{α+1}(k)/c_α(k) = (α+k)/α`, and `(α/(α+1))^k(1+k/α) ≤ 1` by Bernoulli. The paper has the ratio inverted (NOTEBOOK).
+
+## Implementation notes
+* Files: `Sphere/Projection.lean` (Lemma 7), `Sphere/Entropy.lean` (spherical means, entropy inequality), `Sphere/Subharmonic.lean` (duality), `Sphere.lean` (Theorem 6 and necessity). `Sphere` imports `Carlen` for `Δ log(|f|² + ε)`.
+* Lemma 7: the Jacobian of `w = su/√(1-|u|²)` is obtained from polar coordinates in `ℂ` and a change of variables in the radius; the case `m = 0` also uses polar coordinates in `ℂ`.
+* SIMPLIFICATION (entropy, step 3). Instead of `(φ(ρ)-φ(0))/ρ² = ∫₀¹ t·φ'(ρt)/(ρt) dt` we prove that `x ↦ φ(√x)` is convex on `[0,1)` (its derivative is `½∫₀¹t^{N-1}M[w](√x t)dt`, nondecreasing), compare with the chord and let its end tend to `1`. The claim is proved for `r < 1`, which is all that the duality argument uses.
+* `∫g = 1` follows from the symmetry of the kernel and `∫P(x,·)dσ = 1`; the mean value property is not needed.
+* Necessity: the coefficients of `(1+z)^{s/2}` are written as `binomCoeff (-(s/2)) j · (-1)^j`, so that `hasSum_binomCoeff` gives the expansion.
