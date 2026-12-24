@@ -16,3 +16,10 @@ Follow `../MR2993031/NehariPolydisc/WeakFactorization.lean` (same statements on 
   `‖Q‖_{A¹} = (√2∫|w|dm)^d = (2√2/3)^d`. Hence `1 ≤ weakNorm Q ≤ C‖Q‖_{A¹}` and `C ≥ (3/(2√2))^d = (9/8)^{d/2}`. `ι = ℕ`: all `d`, so `∞`.
 * **`exists_weakNorm_eq_top`**. Disjoint blocks `s_k ⊂ ℕ`, `|s_k| = d_k` with `(9/8)^{d_k/2} ≥ 4^k`; `f = ∑_k2^{-k}Q_{s_k}/‖Q_{s_k}‖_{A¹}` converges in `A¹` (absolutely, so also a.e.); its coefficient at `1_{s_k}` is `2^{-k}‖Q_{s_k}‖^{-1}√2^{d_k}`. With `ρ` of the block `k`: `weakNorm f ≥ |Λ(f)| = 2^{-k}(9/8)^{d_k/2} ≥ 2^k` for all `k`.
 * **`factorization_not_norm_preserving`**: `f = z`. `‖f‖_{A¹} = 2/3`. If `f = gh`, then `weakNorm(√2z) ≤ √2‖g‖‖h‖` (one term), and `weakNorm(√2z) ≥ 1` (proof of Theorem 15, `d = 1`), so `‖g‖‖h‖ ≥ 1/√2 > 2/3`.
+
+## Implementation notes
+* All the theorems are proved. Helpers on polynomials, series in `A¹` and the pairing are in `ContractiveBergman/WeakProduct/Polynomials.lean` (namespace `ContractiveBergman.WeakProduct`); the module was split for length.
+* The dilation in Lemma 14 is the algebra map `dil t : z_i ↦ t_i z_i`. Instead of `∑_{κ ∈ ℕ^S} c_4(κ)^{1/2} r^{|κ|}` we use `c_4(κ)` (as `c_4 ≥ 1`), bounded by `(∑_j c_4(j) r^j)^{|S|}`.
+* The tail bound `‖f - ∑_{k<N} g_k h_k‖_{A¹}` is `polyNorm_one_le_tsum` applied to the shifted series.
+* SIMPLIFICATION (Lemma 14, second part, ⇒): no limit `ε → 0` is needed to get some finite constant; with `∑ δ_k < ‖f‖/2` one gets `C_∞ ≤ 2K`.
+* SIMPLIFICATION (Theorem 15): the blocks need not be disjoint (`s_k = range (24(k+1))`), and only the upper bound `‖Q_s‖_{A¹} ≤ (2√2/3)^{|s|}` is used, so `f = ∑ 2^{-k} (9/8)^{d_k/2} Q_{s_k}`. The norm `∫|w| dm_2 = 2/3` comes from `bergmanMeasure_eq_map` (`OneVar`).
