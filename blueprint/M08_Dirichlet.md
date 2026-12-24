@@ -16,3 +16,9 @@ Reindexing: `n ↦ n+1` is a bijection of `ℕ` with the positive integers, `κ 
 * **Theorem 11.** `P_r` with `r_p = p^{-ε}`: `κ.prod r_p^k = (primeProd κ)^{-ε}`. The case `n = 0` of `a n * n^{-ε}` never occurs. Bounded: `r_p < 1` for all `p`, and `r_p > √(p/q)` for finitely many: `dilate_bounded` + `exists_dilate`. Contractive (⇐): `r_p ≤ r_2 = 2^{-ε}`, `dilate_contractive_iff`.
   (⇒): for a polynomial `P`, `F = polyFun P` is the Bohr lift of `a n = P.coeff (κ(n))`; the `G` of the statement equals `dilate r (polyFun P)` a.e. by `IsPowerSeries.ae_eq`; so the contractive inequality holds for polynomials; `dilate_contractive_iff` at the prime `2`.
 * **`theorem12`**: `exists_inclusion` with `(α,p,β,q) = (2,p,4/p,2)`: `β ≥ 2`, `2/β = p/2`; then (17), `c_{4/p}(κ(n)) = d_{4/p}(n)`. **`theorem12_moebius`**: `|μ| ≤ 1`.
+
+## Implementation notes
+* Files: `Dirichlet/Basic` (reindexing by `κ ↦ primeProd κ`, the Euler product), `Dirichlet/Cayley`, `Dirichlet/Olsen`, `Dirichlet/Sharp`.
+* SIMPLIFICATION (sharpness of (21)): the extremal function is not computed. For each prime in a finite set, `exists_enorm_apply_eq_bergmanNorm` (M01) gives an extremal function, a Taylor polynomial of a dilation of it is nearly extremal, and the polynomial used is the product of these.
+* Schur test in Olsen's embedding: the block `n > m` is indexed by `Nat.log 2 ((n-1)/m)`. The `x`-integral is bounded for `log mn ≤ 1` by `∫₀^∞(1+x²)⁻¹ = π/2`.
+* `map_cayley_discMeasure`: the identity holds for every real `α`; the hypothesis `1 < α` of the statement is unused (the linter reports it; the statement is frozen).
