@@ -73,7 +73,7 @@ theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.r
 
 /-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
 `𝒯`. -/
-theorem map_cayley_discMeasure {α : ℝ} (hα : 1 < α) :
+theorem map_cayley_discMeasure (α : ℝ) :
     (discMeasure α).map cayley = halfPlaneMeasure α :=
   map_cayley_discMeasure_aux α
 
