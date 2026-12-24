@@ -16,9 +16,10 @@
   Hence `¼∫₀¹(ε+σ)^{-4}dσ = (ε^{-3}-(1+ε)^{-3})/12 ≤ C(1+1/(2ε))²` for all `ε ∈ (0,1)`: false as `ε → 0`. ∎ (Truncated sums instead of the partial Poisson kernels of the paper, which are not polynomials.)
 
 ## Implementation notes
-* Files: `Carleson/Beta.lean` (the inequality of Lemma 21 on the circle), `Carleson/Segment.lean` (the two estimates of Theorem 24), `Carleson.lean`.
-* Lemma 21: `B(x,½) > 1 + 1/x` is proved as `∫(t^{x-1}-1)((1-t)^{-1/2}-1) > 0`, expanded into four Beta integrals; `∫cos^{2x} = B(x+½,½)/2` by the substitution `t = cos²u`.
-* SIMPLIFICATION (Theorem 22, `p < 2`): the polynomials `P_N = ∏_{i<N}(z_{2i}+z_{2i+1})/2` are used directly in the variables indexed by `ℕ`; no tensor power in `ℕ × Fin 2` is needed.
+The proofs follow the text, with these differences.
+* Files: `Carleson/Beta.lean` (the inequality of Lemma 21 on the circle), `Carleson/Segment.lean` (the two estimates of Theorem 24), `Carleson.lean`. The last two use the namespace `ContractiveBergman.Carleson` for the declarations they share.
+* `trigFun_eq_integral`: in one variable the series expansion of the Poisson kernel is not needed. For `k ≥ 0` it is the Poisson integral formula of Mathlib for `z^k`, and `k < 0` follows by conjugation.
+* Lemma 21: `B(x,½) > 1 + 1/x` is proved as `∫(t^{x-1}-1)((1-t)^{-1/2}-1) > 0`, expanded into four Beta integrals; `∫cos^{2x} = B(x+½,½)/2` is the trigonometric form of the Beta integral (Tau Ceti).
+* Theorem 22, `p < 2`: the polynomials `P_N = ∏_{i<N}(z_{2i}+z_{2i+1})/2` are used directly in the variables indexed by `ℕ`; no tensor power in `ℕ × Fin 2` is needed.
 * The `N`-fold product of Lemma 23 is built by induction (product of trigonometric polynomials in disjoint variables), not by an explicit coefficient formula.
-* SIMPLIFICATION (Theorem 24, not `L²`; suggested by the referee, rv3 C): no `2^{ω(n)}` and no divisor function. `(α,β) ↦ (α ⊓ β, α - β)` gives `ζ(s)² = ζ(2s)∑_κ q_+(κ)^{-s}` directly; `ζ(2s) ∈ [1,2]`. The lower bound is integrated over `[0,ε]` only: `ε^{-3}/64 ≤ C ε^{-2}`.
-* The three statements added after the review (`polyNorm_trigFun_sq`, `ae_norm_lt_one_diagonalMeasure`, `ae_norm_lt_one_segmentMeasure`) are true as stated and are proved.
+* Theorem 24, not `L²`: neither `2^{ω(n)}` nor the divisor function is used. The map `(α,β) ↦ (α ⊓ β, α - β)` gives `ζ(s)² = ζ(2s)∑_κ q_+(κ)^{-s}` directly, with `ζ(2s) ∈ [1,2]`. The lower bound is integrated over `[0,ε]` only: `ε^{-3}/64 ≤ C ε^{-2}`.

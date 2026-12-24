@@ -7,10 +7,17 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Polydisc
-public import ContractiveBergman.DivisorFun
+public import ContractiveBergman.WeakProduct.Polynomials
 
 /-!
 # Hilbert–Schmidt forms: Theorem 17
+
+Section 4 of the paper (Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, MR3885157).  The square of
+the Hilbert–Schmidt norm of `H_φ` on `A²_α(𝔻^ι)`, grouped by the total degree of the monomials, is
+a weighted sum of the squares of the coefficients of the symbol (`hilbertSchmidtSq_two`,
+`hilbertSchmidtSq_one`).  By the Cauchy–Schwarz inequality and the contraction `A¹ → A²_4`, a
+Hilbert–Schmidt form on `A²` has a symbol which is bounded on `A¹`.  A Hilbert–Schmidt form on `H²`
+is Hilbert–Schmidt on `A²`, and the converse fails in infinitely many variables.
 -/
 
 @[expose] public section
@@ -20,16 +27,9 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
 
-variable {ι : Type*}
+open WeakProduct
 
-/-- The pairing of a monomial with a symbol. -/
-private theorem symbolPairing_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (μ : ι →₀ ℕ) (c : ℂ) :
-    symbolPairing α ρ (MvPolynomial.monomial μ c) = c * ρ μ / multiCoeff α μ := by
-  classical
-  rw [symbolPairing, Finset.sum_subset MvPolynomial.support_monomial_subset, Finset.sum_singleton,
-    MvPolynomial.coeff_monomial, ite_eq_left rfl]
-  intro x _ hx
-  rw [MvPolynomial.notMem_support_iff.1 hx, zero_mul, zero_div]
+variable {ι : Type*}
 
 /-- The square of the Hilbert–Schmidt norm on `A²_α(𝔻^ι)`, grouped by the total degree. -/
 private theorem hilbertSchmidtSq_eq_tsum {α : ℝ} (hα : 0 < α) (ρ : (ι →₀ ℕ) → ℂ) :

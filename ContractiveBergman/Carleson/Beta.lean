@@ -7,11 +7,16 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Defs
+public import TauCeti.Analysis.SpecialFunctions.Beta.Basic
+public import TauCeti.Analysis.SpecialFunctions.Beta.Trigonometric
 
 /-!
 # The integral of `|(1 + ζ) / 2|^p` over the circle
 
-The Beta function inequality used in Lemma 21.
+The inequality used in Lemma 21 of the paper (Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt,
+MR3885157): for `0 < p < 2` the integral of `|(1 + ζ) / 2|^p` over the circle is smaller than
+`2 / (2 + p)`.  With `x = p / 2` the integral equals `B(x + 1/2, 1/2) / π = 1 / (x B(x, 1/2))`, and
+`B(x, 1/2) > 1 / x + 1` because `(t^{x-1} - 1) ((1 - t)^{-1/2} - 1) > 0` on `(0, 1)`.
 -/
 
 @[expose] public section
@@ -19,37 +24,18 @@ The Beta function inequality used in Lemma 21.
 open MeasureTheory Metric Set Filter ProbabilityTheory
 open scoped ENNReal NNReal ComplexConjugate Topology Real
 
-namespace ContractiveBergman.Carl
+namespace ContractiveBergman.Carleson
 
-/-- The Beta integral. -/
-theorem integrableOn_and_integral_beta {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
+/-- The Beta integral on the open interval. -/
+private theorem integrableOn_and_integral_beta {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
     IntegrableOn (fun t : ℝ ↦ t ^ (a - 1) * (1 - t) ^ (b - 1)) (Ioo 0 1) ∧
       ∫ t in Ioo (0 : ℝ) 1, t ^ (a - 1) * (1 - t) ^ (b - 1) = beta a b := by
-  have hB := beta_pos ha hb
-  have h1 := lintegral_betaPDF_eq_one ha hb
-  rw [lintegral_betaPDF] at h1
-  have hnn : 0 ≤ᵐ[volume.restrict (Ioo (0 : ℝ) 1)]
-      fun t : ℝ ↦ 1 / beta a b * t ^ (a - 1) * (1 - t) ^ (b - 1) := by
-    refine (ae_restrict_iff' measurableSet_Ioo).2 (Eventually.of_forall fun t ht ↦ ?_)
-    have h1t : 0 ≤ 1 - t := by linarith [ht.2]
-    have := ht.1.le
-    exact mul_nonneg (mul_nonneg (by positivity) (Real.rpow_nonneg this _))
-      (Real.rpow_nonneg h1t _)
-  have hm : AEStronglyMeasurable (fun t : ℝ ↦ 1 / beta a b * t ^ (a - 1) * (1 - t) ^ (b - 1))
-      (volume.restrict (Ioo (0 : ℝ) 1)) := Measurable.aestronglyMeasurable (by fun_prop)
-  have hi : IntegrableOn (fun t : ℝ ↦ 1 / beta a b * t ^ (a - 1) * (1 - t) ^ (b - 1))
-      (Ioo 0 1) := ⟨hm, (hasFiniteIntegral_iff_ofReal hnn).2 (h1 ▸ ENNReal.one_lt_top)⟩
-  have h2 : ∫ t in Ioo (0 : ℝ) 1, 1 / beta a b * t ^ (a - 1) * (1 - t) ^ (b - 1) = 1 := by
-    rw [integral_eq_lintegral_of_nonneg_ae hnn hm, h1, ENNReal.toReal_one]
-  have he : (fun t : ℝ ↦ t ^ (a - 1) * (1 - t) ^ (b - 1)) =
-      fun t ↦ beta a b * (1 / beta a b * t ^ (a - 1) * (1 - t) ^ (b - 1)) := by
-    funext t
-    field_simp
-  rw [he]
-  exact ⟨hi.const_mul _, by rw [integral_const_mul, h2, mul_one]⟩
+  refine ⟨TauCeti.integrableOn_rpow_mul_one_sub_rpow_iff.2 ⟨ha, hb⟩, ?_⟩
+  rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le zero_le_one,
+    TauCeti.integral_rpow_mul_one_sub_rpow ha hb]
 
 /-- `B(x, 1/2) > 1 / x + 1` for `0 < x < 1`. -/
-theorem lt_beta_half {x : ℝ} (hx : 0 < x) (hx1 : x < 1) : 1 / x + 1 < beta x (1 / 2) := by
+private theorem lt_beta_half {x : ℝ} (hx : 0 < x) (hx1 : x < 1) : 1 / x + 1 < beta x (1 / 2) := by
   have h12 : (0 : ℝ) < 1 / 2 := by norm_num
   obtain ⟨i1, e1⟩ := integrableOn_and_integral_beta hx h12
   obtain ⟨i2, e2⟩ := integrableOn_and_integral_beta hx one_pos
@@ -104,67 +90,31 @@ theorem lt_beta_half {x : ℝ} (hx : 0 < x) (hx1 : x < 1) : 1 / x + 1 < beta x (
   linarith
 
 /-- The integral of `cos^{2x}` in terms of the Beta function. -/
-theorem integral_cos_rpow {x : ℝ} (hx : 0 < x) :
-    ∫ u in Ioo 0 (π / 2), Real.cos u ^ (2 * x) = beta (x + 1 / 2) (1 / 2) / 2 := by
-  have h12 : (0 : ℝ) < 1 / 2 := by norm_num
-  obtain ⟨-, e⟩ := integrableOn_and_integral_beta (a := x + 1 / 2) (b := 1 / 2)
-    (by linarith) h12
-  have hc : ∀ u ∈ Ioo 0 (π / 2), 0 < Real.cos u := fun u hu ↦
-    Real.cos_pos_of_mem_Ioo ⟨by linarith [hu.1, Real.pi_pos], hu.2⟩
-  have hs : ∀ u ∈ Ioo 0 (π / 2), 0 < Real.sin u := fun u hu ↦
-    Real.sin_pos_of_pos_of_lt_pi hu.1 (by linarith [hu.2, Real.pi_pos])
-  have hanti : StrictAntiOn (fun u ↦ Real.cos u ^ 2) (Ioo 0 (π / 2)) := by
-    intro a ha b hb hab
-    have : Real.cos b < Real.cos a := Real.cos_lt_cos_of_nonneg_of_le_pi_div_two ha.1.le
-      hb.2.le hab
-    exact pow_lt_pow_left₀ this (hc b hb).le two_ne_zero
-  have himg : (fun u ↦ Real.cos u ^ 2) '' Ioo 0 (π / 2) = Ioo 0 1 := by
-    apply Subset.antisymm
-    · rintro _ ⟨u, hu, rfl⟩
-      have h1 := Real.sin_sq_add_cos_sq u
-      have h2 := pow_pos (hs u hu) 2
-      exact ⟨pow_pos (hc u hu) 2, show Real.cos u ^ 2 < 1 by linarith⟩
-    · intro t ht
-      have h := intermediate_value_Ioo' (f := fun u ↦ Real.cos u ^ 2) (a := 0) (b := π / 2)
-        (by positivity) (by fun_prop)
-      simp only [Real.cos_zero, Real.cos_pi_div_two] at h
-      exact h (by simpa using ht)
-  have hsub := integral_image_eq_integral_abs_deriv_smul (s := Ioo 0 (π / 2))
-    (f := fun u ↦ Real.cos u ^ 2) (f' := fun u ↦ 2 * Real.cos u * -Real.sin u)
-    measurableSet_Ioo (fun u _ ↦ by
-      simpa using ((Real.hasDerivAt_cos u).fun_pow 2).hasDerivWithinAt)
-    hanti.injOn (fun t : ℝ ↦ t ^ (x + 1 / 2 - 1) * (1 - t) ^ ((1 : ℝ) / 2 - 1))
-  rw [himg, e] at hsub
-  have h : ∀ u ∈ Ioo 0 (π / 2),
-      |2 * Real.cos u * -Real.sin u| • ((Real.cos u ^ 2) ^ (x + 1 / 2 - 1) *
-        (1 - Real.cos u ^ 2) ^ ((1 : ℝ) / 2 - 1)) = 2 * Real.cos u ^ (2 * x) := by
-    intro u hu
-    have h1 := hc u hu
-    have h2 := hs u hu
-    have h3 : 1 - Real.cos u ^ 2 = Real.sin u ^ 2 := by
-      linarith [Real.sin_sq_add_cos_sq u]
-    have h4 : (Real.cos u ^ 2) ^ (x + 1 / 2 - 1) = Real.cos u ^ (2 * x) / Real.cos u := by
-      rw [← Real.rpow_natCast_mul h1.le, ← Real.rpow_sub_one h1.ne']
-      congr 1
-      push_cast
-      ring
-    have h5 : (Real.sin u ^ 2) ^ ((1 : ℝ) / 2 - 1) = (Real.sin u)⁻¹ := by
-      rw [← Real.rpow_natCast_mul h2.le, ← Real.rpow_neg_one]
-      congr 1
-      norm_num
-    rw [h3, h4, h5, mul_neg, abs_neg, abs_of_pos (by positivity), smul_eq_mul]
-    field_simp
-  rw [setIntegral_congr_fun measurableSet_Ioo h, integral_const_mul] at hsub
-  linarith
+private theorem integral_cos_rpow {x : ℝ} (hx : 0 < x) :
+    ∫ u in (0 : ℝ)..π / 2, Real.cos u ^ (2 * x) = beta (x + 1 / 2) (1 / 2) / 2 := by
+  have h := Complex.integral_sin_cpow_mul_cos_cpow (a := 1 / 2) (b := ((x + 1 / 2 : ℝ) : ℂ))
+    (by norm_num) (by rw [Complex.ofReal_re]; linarith)
+  have he : EqOn (fun u : ℝ ↦ (Real.sin u : ℂ) ^ (2 * (1 / 2 : ℂ) - 1) *
+      (Real.cos u : ℂ) ^ (2 * ((x + 1 / 2 : ℝ) : ℂ) - 1))
+      (fun u ↦ ((Real.cos u ^ (2 * x) : ℝ) : ℂ)) (uIcc 0 (π / 2)) := fun u hu ↦ by
+    rw [uIcc_of_le (by positivity)] at hu
+    have hc : 0 ≤ Real.cos u :=
+      Real.cos_nonneg_of_mem_Icc ⟨by linarith [hu.1, Real.pi_pos], hu.2⟩
+    have h1 : 2 * (1 / 2 : ℂ) - 1 = 0 := by norm_num
+    have h2 : 2 * ((x + 1 / 2 : ℝ) : ℂ) - 1 = ((2 * x : ℝ) : ℂ) := by push_cast; ring
+    simp only [h1, h2, Complex.cpow_zero, one_mul, ← Complex.ofReal_cpow hc]
+  have h3 : (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) := by norm_num
+  rw [intervalIntegral.integral_congr he, intervalIntegral.integral_ofReal, h3,
+    ← Complex.ofReal_add, Complex.Gamma_ofReal, Complex.Gamma_ofReal, Complex.Gamma_ofReal] at h
+  rw [beta, mul_comm (Real.Gamma (x + 1 / 2)), add_comm (x + 1 / 2)]
+  refine (show _ = _ by exact_mod_cast h).trans (by ring)
 
-/-- The integral of `|(1 + ζ) / 2|^p` over the circle is smaller than `2 / (2 + p)`, the integral
-of `|w|^p` over the disc, when `0 < p < 2`. -/
-theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
-    ∫⁻ ζ, ‖(1 + ζ) / 2‖ₑ ^ p ∂circleMeasure < ENNReal.ofReal (2 / (2 + p)) := by
+/-- The integral of `|(1 + ζ) / 2|^p` over the circle. -/
+private theorem lintegral_circle_half_eq {p : ℝ} (hp : 0 < p) :
+    ∫⁻ ζ, ‖(1 + ζ) / 2‖ₑ ^ p ∂circleMeasure =
+      ENNReal.ofReal (beta (p / 2 + 1 / 2) (1 / 2) / π) := by
   set x := p / 2 with hx
   have hx0 : 0 < x := by positivity
-  have hx1 : x < 1 := by linarith
-  have h12 : (0 : ℝ) < 1 / 2 := by norm_num
   have hmeas : Measurable fun θ : UnitAddCircle ↦ (AddCircle.toCircle θ : ℂ) :=
     (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable
   have hF : Measurable fun ζ : ℂ ↦ ‖(1 + ζ) / 2‖ₑ ^ p := by fun_prop
@@ -215,8 +165,7 @@ theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
       rw [intervalIntegral.integral_comp_mul_left (fun u ↦ Real.cos u ^ p) Real.pi_ne_zero,
         mul_zero, smul_eq_mul, mul_one_div]
     have hI := integral_cos_rpow hx0
-    rw [show 2 * x = p by rw [hx]; ring, ← integral_Ioc_eq_integral_Ioo,
-      ← intervalIntegral.integral_of_le (by positivity)] at hI
+    rw [show 2 * x = p by rw [hx]; ring] at hI
     rw [heven, hsc, hI]
     field_simp
     ring
@@ -228,6 +177,17 @@ theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
       refine Real.rpow_nonneg (Real.cos_nonneg_of_mem_Icc ⟨?_, ?_⟩) _
       · nlinarith [hθ.1, Real.pi_pos]
       · nlinarith [hθ.2, Real.pi_pos]
+  rw [h1, h3]
+
+/-- The integral of `|(1 + ζ) / 2|^p` over the circle is smaller than `2 / (2 + p)`, the integral
+of `|w|^p` over the disc, when `0 < p < 2`. -/
+theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
+    ∫⁻ ζ, ‖(1 + ζ) / 2‖ₑ ^ p ∂circleMeasure < ENNReal.ofReal (2 / (2 + p)) := by
+  rw [lintegral_circle_half_eq hp]
+  set x := p / 2 with hx
+  have hx0 : 0 < x := by positivity
+  have hx1 : x < 1 := by linarith
+  have h12 : (0 : ℝ) < 1 / 2 := by norm_num
   have hprod : beta (x + 1 / 2) (1 / 2) * beta x (1 / 2) = π / x := by
     have g1 := (Real.Gamma_pos_of_pos hx0).ne'
     have : Real.Gamma (x + 1 / 2) ≠ 0 :=
@@ -239,7 +199,6 @@ theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
     rw [sq, g3]
   have hlt := lt_beta_half hx0 hx1
   have hb := beta_pos hx0 h12
-  rw [h1, h3]
   refine (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 ?_
   have hA : beta (x + 1 / 2) (1 / 2) / π = (x * beta x (1 / 2))⁻¹ := by
     have h := Real.pi_pos.ne'
@@ -257,4 +216,4 @@ theorem lintegral_circle_half_lt {p : ℝ} (hp : 0 < p) (hp2 : p < 2) :
   field_simp at this
   linarith
 
-end ContractiveBergman.Carl
+end ContractiveBergman.Carleson

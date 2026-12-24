@@ -5,5 +5,6 @@
 * `exists_hilbertSchmidt_two_not_one`: disjoint blocks `s_j ⊂ ℕ`, `|s_j| = j`, `κ_j = 1_{s_j}` (distinct for `j ≥ 1`), `ρ_{κ_j} = 1/j`, `j ≥ 1`, `ρ = 0` elsewhere. `c_4(κ_j)/c_2(κ_j)² = 4^j/4^j = 1`: `∑1/j² < ∞`. `c_2(κ_j) = 2^j`: `∑2^j/j² = ∞`. (These are the integers `2, 3·5, 7·11·13, …` of the paper.)
 
 ## Implementation notes
-* All five theorems are proved as written. `hilbertSchmidtSq_eq_tsum` (private) does the regrouping for every `α > 0`.
-* SIMPLIFICATION (`exists_hilbertSchmidt_two_not_one`): the blocks need not be disjoint. `s_j = range (j+1)` suffices, since the multi-indices `1_{s_j}` are already distinct by their cardinality.
+The proofs follow the text, with these differences.
+* The regrouping by total degree is done once for every `α > 0` (`hilbertSchmidtSq_eq_tsum`).
+* `exists_hilbertSchmidt_two_not_one`: the blocks need not be disjoint. `s_j = range (j+1)` suffices, since the multi-indices `1_{s_j}` are already distinct by their cardinality.

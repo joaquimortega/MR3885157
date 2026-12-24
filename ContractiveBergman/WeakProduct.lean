@@ -7,11 +7,24 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Polydisc
-public import ContractiveBergman.OneVar
 public import ContractiveBergman.WeakProduct.Polynomials
 
 /-!
 # Weak products: Lemma 14 and Theorem 15
+
+Section 4 of the paper (Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, MR3885157): the weak
+product `A²(𝔻^ι) ⊙ A²(𝔻^ι)`, its norm `weakNorm`, and the best constant `weakFactConst ι` of the
+weak factorization of `A¹(𝔻^ι)`.
+
+* Lemma 14: the norm of a Hankel form is the norm of its symbol in the dual of the weak product
+  (`hankelNorm_eq_iSup_weakNorm`), and every bounded Hankel form defines a bounded functional on
+  `A¹` if and only if `weakFactConst ι < ∞` (`forall_functionalNorm_lt_top_iff`).  A weak
+  factorization is approximated in `A¹` by polynomial ones, and dilations pass the estimate to all
+  polynomials.  The second statement uses the uniform boundedness principle and the Hahn–Banach
+  theorem.
+* Theorem 15: `(9/8)^{d/2} ≤ weakFactConst (Fin d)` (test function `∏ √2 z_i`), hence
+  `weakFactConst ℕ = ∞`, the weak factorization of `A¹(𝔻^∞)` fails, and the factorization
+  `A¹(𝔻) = A²(𝔻) · A²(𝔻)` is not norm-preserving.
 -/
 
 @[expose] public section
@@ -352,66 +365,17 @@ private noncomputable def dil (r : ι → ℝ) : MvPolynomial ι ℂ →ₐ[ℂ]
   MvPolynomial.aeval fun i ↦ MvPolynomial.C (r i : ℂ) * MvPolynomial.X i
 
 private theorem polyFun_dil (r : ι → ℝ) (P : MvPolynomial ι ℂ) :
-    polyFun (dil r P) = dilate r (polyFun P) := by
-  ext z
-  unfold polyFun dilate dil
-  induction P using MvPolynomial.induction_on with
-  | C a => simp
-  | add p q hp hq => simp only [map_add, hp, hq]
-  | mul_X p i hp => simp [hp]
+    polyFun (dil r P) = dilate r (polyFun P) :=
+  polyFun_dilateLin r P
 
 private theorem coeff_dil (r : ι → ℝ) (P : MvPolynomial ι ℂ) (κ : ι →₀ ℕ) :
-    (dil r P).coeff κ = P.coeff κ * κ.prod fun i k ↦ (r i : ℂ) ^ k := by
-  obtain ⟨Q, hQ, hc⟩ := exists_dilate_polyFun r P
-  have : dil r P = Q := MvPolynomial.funext fun z ↦
-    congrFun ((polyFun_dil r P).trans hQ) z
-  rw [this, hc]
+    (dil r P).coeff κ = P.coeff κ * κ.prod fun i k ↦ (r i : ℂ) ^ k :=
+  coeff_dilateLin r P κ
 
 private theorem polyNorm_dil_le {r : ι → ℝ} (hr : ∀ i, r i ∈ Icc (0 : ℝ) 1)
     (P : MvPolynomial ι ℂ) : polyNorm 2 2 (polyFun (dil r P)) ≤ polyNorm 2 2 (polyFun P) := by
   rw [polyFun_dil]
   exact polyNorm_dilate_le one_le_two two_pos hr P
-
-/-- The series `∑ c_4(κ) r^{|κ|}` over the `κ` supported in a finite set converges. -/
-private theorem exists_sum_multiCoeff_mul_le (S : Finset ι) {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
-    ∃ B : ℝ, ∀ t : Finset (ι →₀ ℕ), (∀ κ ∈ t, κ.support ⊆ S) →
-      ∑ κ ∈ t, multiCoeff 4 κ * κ.prod (fun _ k ↦ r ^ k) ≤ B := by
-  classical
-  set u : ℕ → ℝ := fun j ↦ binomCoeff 4 j * r ^ j
-  have hu0 (j : ℕ) : 0 ≤ u j := mul_nonneg (binomCoeff_pos four_pos j).le (pow_nonneg hr0 j)
-  have hs : Summable u := by
-    have h := (hasSum_binomCoeff 4 (w := (r : ℂ))
-      (by rwa [Complex.norm_of_nonneg hr0])).summable.norm
-    refine h.congr fun j ↦ ?_
-    rw [norm_mul, norm_pow, Complex.norm_of_nonneg hr0,
-      Complex.norm_of_nonneg (binomCoeff_pos four_pos j).le]
-  refine ⟨∏ _i ∈ S, ∑' j, u j, fun t ht ↦ ?_⟩
-  set N := t.sup (fun κ ↦ S.sup fun i ↦ κ i) + 1
-  have hsub : t ⊆ S.finsupp fun _ ↦ Finset.range N := fun κ hκ ↦ by
-    rw [Finset.mem_finsupp_iff]
-    refine ⟨ht κ hκ, fun i hi ↦ Finset.mem_range.2 (Nat.lt_succ_of_le ?_)⟩
-    exact (Finset.le_sup (f := fun i ↦ κ i) hi).trans
-      (Finset.le_sup (f := fun κ ↦ S.sup fun i ↦ κ i) hκ)
-  have e : ∀ κ ∈ S.finsupp fun _ ↦ Finset.range N,
-      multiCoeff 4 κ * κ.prod (fun _ k ↦ r ^ k) = ∏ i ∈ S, u (κ i) := fun κ hκ ↦ by
-    have h := (Finset.mem_finsupp_iff.1 hκ).1
-    rw [multiCoeff, ← Finsupp.prod_mul,
-      Finsupp.prod_of_support_subset _ h _ fun i _ ↦ by simp [binomCoeff]]
-  have h0 (κ : ι →₀ ℕ) : 0 ≤ multiCoeff 4 κ * κ.prod (fun _ k ↦ r ^ k) :=
-    mul_nonneg (multiCoeff_pos four_pos κ).le (Finset.prod_nonneg fun _ _ ↦ pow_nonneg hr0 _)
-  refine (Finset.sum_le_sum_of_subset_of_nonneg hsub fun κ _ _ ↦ h0 κ).trans ?_
-  rw [Finset.sum_congr rfl e]
-  have e2 : ∑ κ ∈ S.finsupp (fun _ ↦ Finset.range N), ∏ i ∈ S, u (κ i) =
-      ∏ _i ∈ S, ∑ j ∈ Finset.range N, u j := by
-    rw [Finset.prod_sum, Finset.finsupp, Finset.sum_map]
-    refine Finset.sum_congr rfl fun f _ ↦ ?_
-    rw [← Finset.prod_attach S]
-    refine Finset.prod_congr rfl fun i _ ↦ ?_
-    simp [Finsupp.indicator_of_mem i.property]
-  rw [e2]
-  rw [Finset.prod_const, Finset.prod_const]
-  exact pow_le_pow_left₀ (Finset.sum_nonneg fun j _ ↦ hu0 j)
-    (hs.sum_le_tsum _ fun j _ ↦ hu0 j) _
 
 /-- The dilated pairing is bounded by the norm in `A¹`, uniformly. -/
 private theorem exists_enorm_symbolPairing_dil_le {ρ : (ι →₀ ℕ) → ℂ} (hρ : hankelNorm 2 ρ ≠ ∞)
@@ -420,7 +384,7 @@ private theorem exists_enorm_symbolPairing_dil_le {ρ : (ι →₀ ℕ) → ℂ}
     ∃ C : ℝ≥0∞, C ≠ ∞ ∧ ∀ Q : MvPolynomial ι ℂ,
       ‖symbolPairing 2 ρ (dil t Q)‖ₑ ≤ C * polyNorm 2 1 (polyFun Q) := by
   classical
-  obtain ⟨B, hB⟩ := exists_sum_multiCoeff_mul_le S hr0 hr1
+  set B : ℝ := ∏ _i ∈ S, (1 - r) ^ (-4 : ℝ)
   refine ⟨hankelNorm 2 ρ * ENNReal.ofReal B, ENNReal.mul_ne_top hρ ENNReal.ofReal_ne_top,
     fun Q ↦ ?_⟩
   set s := Q.support.filter fun κ ↦ κ.support ⊆ S
@@ -464,7 +428,8 @@ private theorem exists_enorm_symbolPairing_dil_le {ρ : (ι →₀ ℕ) → ℂ}
     mul_nonneg (multiCoeff_pos four_pos κ).le (Finset.prod_nonneg fun _ _ ↦ pow_nonneg hr0 _)
   rw [← Finset.sum_mul, ← Finset.mul_sum, ← ENNReal.ofReal_sum_of_nonneg hn]
   gcongr
-  exact hB s fun κ hκ ↦ (Finset.mem_filter.1 hκ).2
+  exact sum_multiCoeff_mul_le four_pos (x := fun _ ↦ r) (fun _ ↦ hr0) (fun _ ↦ hr1) S s
+    fun κ hκ ↦ (Finset.mem_filter.1 hκ).2
 
 /-- `|⟨P, φ⟩| ≤ ‖H_φ‖ ‖P‖_{A² ⊙ A²}` for the polynomials. -/
 private theorem enorm_symbolPairing_le_weakNorm {ρ : (ι →₀ ℕ) → ℂ} (hρ : hankelNorm 2 ρ ≠ ∞)
@@ -563,8 +528,7 @@ private theorem exists_weakFactorization_lt {f : (ι → ℂ) → ℂ} (hf : wea
   obtain ⟨g, h, hg, hh, hgh, hlt⟩ := h1
   exact ⟨g, h, hg, hh, hgh, hlt⟩
 
-/-- The weak norm is countably subadditive. Adapted from `Nehari.weakNorm_le_tsum` of MR2993031
-(`NehariPolydisc/WeakFactorization.lean`). -/
+/-- The weak norm is countably subadditive. -/
 private theorem weakNorm_le_tsum {F : ℕ → (ι → ℂ) → ℂ} {f : (ι → ℂ) → ℂ}
     (hf : ∀ᵐ z ∂polyMeasure ι 2, HasSum (fun k ↦ F k z) (f z)) :
     weakNorm f ≤ ∑' k, weakNorm (F k) := by
@@ -657,8 +621,8 @@ private noncomputable def weakSeminorm (ι : Type*) : Seminorm ℂ (MvPolynomial
     (fun c f ↦ by
       rw [polyFun_smul, weakNorm_const_smul, ENNReal.toReal_mul, toReal_eNorm])
 
-/-- Hahn–Banach for a seminorm; copied from MR2993031
-(`NehariPolydisc/WeakFactorization.lean`). -/
+/-- Hahn–Banach: for every seminorm `N` and every `p` there is a linear functional dominated by
+`N` with value `N p` at `p`. -/
 private theorem exists_linearMap_norm_le_seminorm {V : Type*} [AddCommGroup V] [Module ℂ V]
     (N : Seminorm ℂ V) (p : V) :
     ∃ L : V →ₗ[ℂ] ℂ, (∀ q, ‖L q‖ ≤ N q) ∧ L p = (N p : ℂ) := by
@@ -693,7 +657,7 @@ private theorem exists_symbol (L : MvPolynomial ι ℂ →ₗ[ℂ] ℂ) :
   have : (multiCoeff 2 κ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 (multiCoeff_pos two_pos κ).ne'
   rw [symbolPairing_monomial, one_mul, mul_div_cancel_left₀ _ this]
 
-/-! ### Uniform boundedness, copied from MR2993031 -/
+/-! ### Uniform boundedness -/
 
 private theorem exists_forall_norm_apply_le_mul {F S : Type*} [NormedAddCommGroup F]
     [NormedSpace ℂ F] [CompleteSpace F] (Y : Submodule ℂ F) (hY : IsClosed (Y : Set F))
@@ -729,16 +693,10 @@ private theorem exists_forall_norm_bilin_le_mul {H S I : Type*} [NormedAddCommGr
 
 /-! ### From bounded functionals to a constant -/
 
-private theorem memLp_polyFun (P : MvPolynomial ι ℂ) :
-    MemLp (polyFun P) 2 (polyMeasure ι 2) := by
-  have h := polyNorm_polyFun_lt_top 2 2 P
-  rw [polyNorm, ENNReal.ofReal_ofNat] at h
-  exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 h
-
 /-- The polynomials in `L²(𝐦_2)`. -/
 private noncomputable def polyLp (ι : Type*) :
     MvPolynomial ι ℂ →ₗ[ℂ] Lp ℂ 2 (polyMeasure ι 2) where
-  toFun P := MemLp.toLp (polyFun P) (memLp_polyFun P)
+  toFun P := MemLp.toLp (polyFun P) (memLp_polyFun 2 P)
   map_add' P Q := by
     rw [← MemLp.toLp_add]
     exact MemLp.toLp_congr _ _ (.of_eq (polyFun_add P Q))
@@ -749,7 +707,7 @@ private noncomputable def polyLp (ι : Type*) :
 private theorem enorm_polyLp (P : MvPolynomial ι ℂ) :
     ‖polyLp ι P‖ₑ = polyNorm 2 2 (polyFun P) := by
   rw [polyNorm, ENNReal.ofReal_ofNat]
-  exact Lp.eNorm_toLp (memLp_polyFun P)
+  exact Lp.eNorm_toLp (memLp_polyFun 2 P)
 
 private theorem polyLp_injective : Function.Injective (polyLp ι) := by
   rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
@@ -944,31 +902,31 @@ theorem forall_functionalNorm_lt_top_iff :
 
 /-! ### The test function `∏ √2 z_i` -/
 
-/-- The multi-index `1_s`. -/
-private noncomputable def one (s : Finset ι) : ι →₀ ℕ := Finsupp.indicator s fun _ _ ↦ 1
+/-- The multi-index `1_s`, the indicator of the finite set `s`. -/
+private noncomputable def oneOn (s : Finset ι) : ι →₀ ℕ := Finsupp.indicator s fun _ _ ↦ 1
 
-private theorem one_apply_of_mem {s : Finset ι} {i : ι} (hi : i ∈ s) : one s i = 1 :=
+private theorem oneOn_apply_of_mem {s : Finset ι} {i : ι} (hi : i ∈ s) : oneOn s i = 1 :=
   Finsupp.indicator_of_mem hi _
 
-private theorem support_one (s : Finset ι) : (one s).support = s := by
+private theorem support_oneOn (s : Finset ι) : (oneOn s).support = s := by
   classical
   ext i
-  simp [one, Finsupp.indicator_apply]
+  simp [oneOn, Finsupp.indicator_apply]
 
-private theorem prod_one {M : Type*} [CommMonoid M] (s : Finset ι) (f : ι → ℕ → M) :
-    (one s).prod f = ∏ i ∈ s, f i 1 := by
-  rw [Finsupp.prod, support_one]
-  exact Finset.prod_congr rfl fun i hi ↦ by rw [one_apply_of_mem hi]
+private theorem prod_oneOn {M : Type*} [CommMonoid M] (s : Finset ι) (f : ι → ℕ → M) :
+    (oneOn s).prod f = ∏ i ∈ s, f i 1 := by
+  rw [Finsupp.prod, support_oneOn]
+  exact Finset.prod_congr rfl fun i hi ↦ by rw [oneOn_apply_of_mem hi]
 
-private theorem multiCoeff_two_one (s : Finset ι) : multiCoeff 2 (one s) = 2 ^ s.card := by
-  rw [multiCoeff, prod_one, Finset.prod_congr rfl (g := fun _ ↦ (2 : ℝ)), Finset.prod_const]
+private theorem multiCoeff_two_one (s : Finset ι) : multiCoeff 2 (oneOn s) = 2 ^ s.card := by
+  rw [multiCoeff, prod_oneOn, Finset.prod_congr rfl (g := fun _ ↦ (2 : ℝ)), Finset.prod_const]
   simp [binomCoeff]
 
 /-- `c_2(κ) c_2(λ) = 2^{|s|}` when `κ + λ = 1_s`. -/
 private theorem multiCoeff_two_mul_of_add_eq_one {s : Finset ι} {x y : ι →₀ ℕ}
-    (h : x + y = one s) : multiCoeff 2 x * multiCoeff 2 y = 2 ^ s.card := by
-  have hsub : ∀ z : ι →₀ ℕ, (∀ i, z i ≤ one s i) → z.support ⊆ s := fun z hz i hi ↦ by
-    rw [← support_one s, Finsupp.mem_support_iff]
+    (h : x + y = oneOn s) : multiCoeff 2 x * multiCoeff 2 y = 2 ^ s.card := by
+  have hsub : ∀ z : ι →₀ ℕ, (∀ i, z i ≤ oneOn s i) → z.support ⊆ s := fun z hz i hi ↦ by
+    rw [← support_oneOn s, Finsupp.mem_support_iff]
     rw [Finsupp.mem_support_iff] at hi
     have := hz i
     omega
@@ -979,16 +937,16 @@ private theorem multiCoeff_two_mul_of_add_eq_one {s : Finset ι} {x y : ι →�
     Finsupp.prod_of_support_subset _ hy _ fun i _ ↦ by simp [binomCoeff],
     ← Finset.prod_mul_distrib, ← Finset.prod_const]
   refine Finset.prod_congr rfl fun i hi ↦ ?_
-  have h1 : x i + y i = 1 := by rw [← Finsupp.add_apply, h, one_apply_of_mem hi]
+  have h1 : x i + y i = 1 := by rw [← Finsupp.add_apply, h, oneOn_apply_of_mem hi]
   rcases Nat.add_eq_one_iff.1 h1 with ⟨h2, h3⟩ | ⟨h2, h3⟩ <;> simp [h2, h3, binomCoeff]
 
 /-- The polynomial `Q_s = ∏_{i ∈ s} √2 z_i`. -/
 private noncomputable def testPoly (s : Finset ι) : MvPolynomial ι ℂ :=
-  MvPolynomial.monomial (one s) ((√2 : ℂ) ^ s.card)
+  MvPolynomial.monomial (oneOn s) ((√2 : ℂ) ^ s.card)
 
 /-- The symbol of the form that norms `Q_s`. -/
 private noncomputable def testSymbol (s : Finset ι) : (ι →₀ ℕ) →₀ ℂ :=
-  Finsupp.single (one s) ((√2 : ℂ) ^ s.card)
+  Finsupp.single (oneOn s) ((√2 : ℂ) ^ s.card)
 
 private theorem sqrt_two_pow_mul_self (n : ℕ) : (√2 : ℂ) ^ n * (√2 : ℂ) ^ n = 2 ^ n := by
   rw [← mul_pow, ← Complex.ofReal_mul, Real.mul_self_sqrt zero_le_two, Complex.ofReal_ofNat]
@@ -1024,15 +982,15 @@ private theorem hankelNorm_testSymbol_le (s : Finset ι) :
   refine iSup₂_le fun f g ↦ iSup₂_le fun hf hg ↦ ?_
   change ‖symbolPairing 2 (fun κ ↦ testSymbol s κ) (f * g)‖ₑ ≤ 1
   have e : symbolPairing 2 (fun κ ↦ testSymbol s κ) (f * g) =
-      (f * g).coeff (one s) * (√2 : ℂ) ^ s.card / 2 ^ s.card := by
-    rw [symbolPairing_eq_sum 2 _ (Finset.subset_union_left (s₂ := {one s})),
-      Finset.sum_eq_single (one s)]
+      (f * g).coeff (oneOn s) * (√2 : ℂ) ^ s.card / 2 ^ s.card := by
+    rw [symbolPairing_eq_sum 2 _ (Finset.subset_union_left (s₂ := {oneOn s})),
+      Finset.sum_eq_single (oneOn s)]
     · rw [testSymbol, Finsupp.single_eq_same, multiCoeff_two_one, Complex.ofReal_pow,
         Complex.ofReal_ofNat]
     · intro κ _ hκ
       rw [testSymbol, Finsupp.single_eq_of_ne hκ, mul_zero, zero_div]
     · exact fun h ↦ absurd (Finset.mem_union_right _ (Finset.mem_singleton_self _)) h
-  set A := Finset.HasAntidiagonal.antidiagonal (one s)
+  set A := Finset.HasAntidiagonal.antidiagonal (oneOn s)
   have hA : ∑ x ∈ A, ‖f.coeff x.1‖ ^ 2 / multiCoeff 2 x.1 ≤ 1 := by
     rw [← Finset.sum_image (s := A) (g := Prod.fst)
       (f := fun κ ↦ ‖f.coeff κ‖ ^ 2 / multiCoeff 2 κ)]
@@ -1049,7 +1007,7 @@ private theorem hankelNorm_testSymbol_le (s : Finset ι) :
       rw [Finset.mem_coe, Finset.HasAntidiagonal.mem_antidiagonal] at hx hy
       rw [← hy, hxy] at hx
       exact Prod.ext (add_right_cancel hx) hxy
-  have hc : ‖(f * g).coeff (one s)‖ ^ 2 ≤ 2 ^ s.card := by
+  have hc : ‖(f * g).coeff (oneOn s)‖ ^ 2 ≤ 2 ^ s.card := by
     rw [MvPolynomial.coeff_mul]
     have hCS : (∑ x ∈ A, ‖f.coeff x.1‖ * ‖g.coeff x.2‖) ^ 2 ≤
         (∑ x ∈ A, ‖f.coeff x.1‖ ^ 2 / multiCoeff 2 x.1) *
@@ -1074,40 +1032,9 @@ private theorem hankelNorm_testSymbol_le (s : Finset ι) :
     div_le_one (by positivity)]
   refine (pow_le_pow_iff_left₀ (by positivity) (by positivity) two_ne_zero).1 ?_
   rw [mul_pow, ← pow_mul (√2), mul_comm s.card, pow_mul (√2), Real.sq_sqrt zero_le_two]
-  calc ‖(f * g).coeff (one s)‖ ^ 2 * 2 ^ s.card ≤ 2 ^ s.card * 2 ^ s.card :=
+  calc ‖(f * g).coeff (oneOn s)‖ ^ 2 * 2 ^ s.card ≤ 2 ^ s.card * 2 ^ s.card :=
         mul_le_mul_of_nonneg_right hc (by positivity)
     _ = (2 ^ s.card) ^ 2 := (sq _).symm
-
-private theorem lintegral_norm_bergmanMeasure_two :
-    ∫⁻ w, ‖w‖ₑ ∂bergmanMeasure 2 = ENNReal.ofReal (2 / 3) := by
-  have hc : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
-    refine (ae_map_iff ?_ (measurableSet_eq_fun measurable_norm measurable_const)).2
-      (.of_forall fun θ ↦ Circle.norm_coe _)
-    exact (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable.aemeasurable
-  have : IsProbabilityMeasure circleMeasure := by
-    have h : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-    rw [← h]
-    infer_instance
-  have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / ((2 : ℝ) - 1))) : ℂ) * y.2 := by
-    fun_prop
-  rw [bergmanMeasure_eq_map one_lt_two, lintegral_map measurable_eNorm hm,
-    lintegral_prod (fun y : ℝ × ℂ ↦ ‖(√(1 - y.1 ^ (1 / ((2 : ℝ) - 1))) : ℂ) * y.2‖ₑ)
-      hm.eNorm.aemeasurable]
-  have h1 (x : ℝ) : ∫⁻ ζ, ‖(√(1 - x ^ (1 / ((2 : ℝ) - 1))) : ℂ) * ζ‖ₑ ∂circleMeasure =
-      ENNReal.ofReal (√(1 - x)) := by
-    rw [show (2 : ℝ) - 1 = 1 by norm_num, div_one, Real.rpow_one]
-    refine (lintegral_congr_ae (g := fun _ ↦ ENNReal.ofReal (√(1 - x)))
-      (hc.mono fun ζ hζ ↦ ?_)).trans (by rw [lintegral_const, measure_univ, mul_one])
-    rw [← ofReal_norm, norm_mul, hζ, mul_one, Complex.norm_of_nonneg (Real.sqrt_nonneg _)]
-  simp_rw [h1]
-  have hcont : Continuous fun x : ℝ ↦ √(1 - x) := by fun_prop
-  rw [← ofReal_integral_eq_lintegral_ofReal hcont.integrableOn_Icc
-    (.of_forall fun x ↦ Real.sqrt_nonneg _), integral_Icc_eq_integral_Ioc,
-    ← intervalIntegral.integral_of_le zero_le_one,
-    intervalIntegral.integral_comp_sub_left (fun x ↦ √x)]
-  simp_rw [Real.sqrt_eq_rpow]
-  rw [sub_self, sub_zero, integral_rpow (.inl (by norm_num))]
-  norm_num
 
 private theorem polyNorm_one_testPoly_le (s : Finset ι) :
     polyNorm 2 1 (polyFun (testPoly s)) ≤ ENNReal.ofReal (2 * √2 / 3) ^ s.card := by
@@ -1115,7 +1042,7 @@ private theorem polyNorm_one_testPoly_le (s : Finset ι) :
   have e (z : ι → ℂ) : ‖polyFun (testPoly s) z‖ₑ =
       ∏ i ∈ s, ENNReal.ofReal √2 * ‖z i‖ₑ := by
     have h : polyFun (testPoly s) z = ∏ i ∈ s, (√2 : ℂ) * z i := by
-      rw [polyFun, testPoly, MvPolynomial.eval_monomial, prod_one, Finset.prod_mul_distrib,
+      rw [polyFun, testPoly, MvPolynomial.eval_monomial, prod_oneOn, Finset.prod_mul_distrib,
         Finset.prod_const]
       simp only [pow_one]
     rw [h, ← ofReal_norm, norm_prod, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ norm_nonneg _]
@@ -1131,8 +1058,13 @@ private theorem polyNorm_one_testPoly_le (s : Finset ι) :
     fun i ↦ hm.comp (measurable_pi_apply i), ← Finset.prod_const]
   refine Finset.prod_le_prod fun i _ ↦ le_of_eq ?_
   rw [(measurePreserving_eval_infinitePi (fun _ : ι ↦ bergmanMeasure 2) i).lintegral_comp hm,
-    lintegral_const_mul _ measurable_eNorm, lintegral_norm_bergmanMeasure_two,
-    ← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
+    lintegral_const_mul _ measurable_eNorm]
+  have h1 : ∫⁻ w, ‖w‖ₑ ∂bergmanMeasure 2 = ENNReal.ofReal (2 / 3) := by
+    have h := lintegral_enorm_rpow_bergmanMeasure_two one_pos
+    simp only [ENNReal.rpow_one] at h
+    rw [h]
+    norm_num
+  rw [h1, ← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
   congr 1
   ring
 
@@ -1253,8 +1185,8 @@ theorem exists_weakNorm_eq_top :
     exact ⟨P n, hn⟩
   set a : (ℕ →₀ ℕ) → ℂ := fun κ ↦ (P (κ.support.card + 1)).coeff κ
   have hQ0 (κ : ℕ →₀ ℕ) (k : ℕ) (hk : κ.support.card < k + 1) : (Q k).coeff κ = 0 := by
-    have hne : one (s k) ≠ κ := fun h ↦ by
-      rw [← h, support_one] at hk
+    have hne : oneOn (s k) ≠ κ := fun h ↦ by
+      rw [← h, support_oneOn] at hk
       simp only [s, Finset.card_range] at hk
       omega
     simp only [Q, testPoly]
@@ -1268,19 +1200,19 @@ theorem exists_weakNorm_eq_top :
     tendsto_atTop_of_eventually_const (i₀ := κ.support.card + 1) fun n hn ↦ hcoeff κ n hn⟩
   refine ⟨f, hmem, ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_⟩
   obtain ⟨m, hm⟩ := pow_unbounded_of_one_lt (r : ℝ) (show (1 : ℝ) < 2 by norm_num)
-  have hcard : (one (s m)).support.card = 24 * (m + 1) := by
-    rw [support_one]
+  have hcard : (oneOn (s m)).support.card = 24 * (m + 1) := by
+    rw [support_oneOn]
     exact Finset.card_range _
-  have ha : a (one (s m)) = (τ m : ℂ) * (√2 : ℂ) ^ (s m).card := by
-    rw [← hcoeff (one (s m)) (24 * (m + 1) + 1) (by rw [hcard])]
+  have ha : a (oneOn (s m)) = (τ m : ℂ) * (√2 : ℂ) ^ (s m).card := by
+    rw [← hcoeff (oneOn (s m)) (24 * (m + 1) + 1) (by rw [hcard])]
     simp only [P, MvPolynomial.coeff_sum]
     rw [Finset.sum_eq_single m]
     · simp only [Q, testPoly]
       rw [MvPolynomial.smul_monomial, MvPolynomial.coeff_monomial, ite_eq_left rfl, smul_eq_mul]
     · intro k _ hk
-      have hne : one (s k) ≠ one (s m) := fun h ↦ hk (by
+      have hne : oneOn (s k) ≠ oneOn (s m) := fun h ↦ hk (by
         have := congrArg (fun κ : ℕ →₀ ℕ ↦ κ.support.card) h
-        simp only [support_one, s, Finset.card_range] at this
+        simp only [support_oneOn, s, Finset.card_range] at this
         omega)
       simp only [Q, testPoly]
       rw [MvPolynomial.smul_monomial, MvPolynomial.coeff_monomial, ite_eq_right hne]

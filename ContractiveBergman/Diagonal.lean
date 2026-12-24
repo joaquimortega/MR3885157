@@ -7,9 +7,21 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Polydisc
+public import ContractiveBergman.WeakProduct.Polynomials
+public import TauCeti.Analysis.SpecificLimits.Normed
 
 /-!
 # The diagonal operator and singular numbers: Lemmas 18 and 19 and Theorem 20
+
+Section 4 of the paper (Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt, MR3885157).  The diagonal
+operator `D f(w) = f(w, w)` maps polynomials in the variables indexed by `ι × Fin 2` to
+polynomials in the variables indexed by `ι`, and it is a contraction from `H²` to `A²`
+(`polyNorm_diagonal_le`).  It has a right inverse `ℰ` which is an isometry: the coefficient of
+`z^κ` divided by `c₂(κ)` is put on every monomial that `D` sends to `z^κ`, and there are `c₂(κ)`
+such monomials.  On functions, `ℰ` has coefficients `extendCoeff` and an integral formula
+(`IsPowerSeries.exists_extend`, `integral_extensionKernel`).  As `D` is the adjoint of `ℰ`, the
+forms `H_φ` on `A²` and `H_{ℰφ}` on `H²` have the same singular numbers, norms and Schatten norms
+(`singularNumber_extendCoeff`, `hankelNorm_extendCoeff`, `schattenPow_extendCoeff`).
 -/
 
 @[expose] public noncomputable section
@@ -21,51 +33,21 @@ namespace ContractiveBergman
 
 variable {ι : Type*}
 
-namespace Diag
-
-/-- Polynomials are measurable for any set of variables. -/
-theorem measurable_polyFun (P : MvPolynomial ι ℂ) : Measurable (polyFun P) := by
-  unfold polyFun
-  induction P using MvPolynomial.induction_on with
-  | C a => simp
-  | add p q hp hq => simp only [map_add]; exact hp.add hq
-  | mul_X p i hp => simp only [map_mul, MvPolynomial.eval_X]; exact hp.mul (measurable_pi_apply i)
-
-/-- `polyMeasure` is a probability measure. -/
-instance isProbabilityMeasure_polyMeasure (α : ℝ) : IsProbabilityMeasure (polyMeasure ι α) := by
-  unfold polyMeasure
-  infer_instance
-
-/-- Every coordinate has modulus at most `1` almost everywhere, for finitely many of them. -/
-theorem ae_norm_le_one (α : ℝ) (s : Finset ι) :
-    ∀ᵐ z ∂polyMeasure ι α, ∀ i ∈ s, ‖z i‖ ≤ 1 := by
-  refine (eventually_all_finset s).2 fun i _ ↦ ?_
-  have h := measurePreserving_eval_infinitePi (fun _ : ι ↦ bergmanMeasure α) i
-  exact h.quasiMeasurePreserving.ae
-    (ae_norm_le_one_bergmanMeasure α)
+open WeakProduct
 
 /-- Monomials are polynomial functions. -/
-theorem monomialFun_eq_polyFun (κ : ι →₀ ℕ) :
+private theorem monomialFun_eq_polyFun (κ : ι →₀ ℕ) :
     monomialFun κ = polyFun (MvPolynomial.monomial κ 1) := by
   funext z
   simp [polyFun, MvPolynomial.eval_monomial, monomialFun]
 
 /-- Monomials have modulus at most `1` almost everywhere. -/
-theorem ae_norm_monomialFun_le (α : ℝ) (κ : ι →₀ ℕ) :
-    ∀ᵐ z ∂polyMeasure ι α, ‖monomialFun κ z‖ ≤ 1 := by
-  filter_upwards [ae_norm_le_one α κ.support] with z hz
-  rw [monomialFun, Finsupp.prod, norm_prod]
-  refine Finset.prod_le_one₀ (fun _ _ ↦ norm_nonneg _) fun i hi ↦ ?_
-  rw [norm_pow]
-  exact pow_le_one₀ (norm_nonneg _) (hz i hi)
-
-/-- Polynomials belong to `L²`. -/
-theorem memLp_polyFun (α : ℝ) (P : MvPolynomial ι ℂ) : MemLp (polyFun P) 2 (polyMeasure ι α) := by
-  rw [MemLp, inhmgELpNorm_eq_eLpNorm one_le_two]
-  simpa [polyNorm] using polyNorm_polyFun_lt_top α 2 P
+private theorem ae_norm_monomialFun_le (α : ℝ) (κ : ι →₀ ℕ) :
+    ∀ᵐ z ∂polyMeasure ι α, ‖monomialFun κ z‖ ≤ 1 :=
+  (ae_norm_le_one_polyMeasure α κ.support).mono fun _ hz ↦ norm_monomialFun_le_one κ hz
 
 /-- The norm formula (17) with real integrals. -/
-theorem integral_norm_sq_polyFun {α : ℝ} (hα : 1 ≤ α) (R : MvPolynomial ι ℂ)
+private theorem integral_norm_sq_polyFun {α : ℝ} (hα : 1 ≤ α) (R : MvPolynomial ι ℂ)
     (S : Finset (ι →₀ ℕ)) (hS : R.support ⊆ S) :
     ∫ z, ‖polyFun R z‖ ^ 2 ∂polyMeasure ι α =
       ∑ κ ∈ S, ‖R.coeff κ‖ ^ 2 / multiCoeff α κ := by
@@ -93,15 +75,8 @@ theorem integral_norm_sq_polyFun {α : ℝ} (hα : 1 ≤ α) (R : MvPolynomial �
   refine Finset.sum_subset hS fun κ _ hκ ↦ ?_
   simp [MvPolynomial.notMem_support_iff.1 hκ]
 
-/-- Polarization of the modulus. -/
-theorem mul_conj_eq_polarization (x y : ℂ) :
-    x * conj y = ((‖x + y‖ ^ 2 : ℝ) - (‖x - y‖ ^ 2 : ℝ) + Complex.I * (‖x + Complex.I * y‖ ^ 2 : ℝ)
-      - Complex.I * (‖x - Complex.I * y‖ ^ 2 : ℝ)) / 4 := by
-  simp only [Complex.sq_norm]
-  apply Complex.ext <;> simp [Complex.normSq_apply] <;> ring
-
 /-- The monomials are orthogonal in `A²_α`. -/
-theorem integral_polyFun_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) (P : MvPolynomial ι ℂ)
+private theorem integral_polyFun_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) (P : MvPolynomial ι ℂ)
     (κ : ι →₀ ℕ) :
     ∫ z, polyFun P z * conj (monomialFun κ z) ∂polyMeasure ι α =
       P.coeff κ / multiCoeff α κ := by
@@ -125,8 +100,18 @@ theorem integral_polyFun_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) (P : M
   have hpol (x y : ℂ) : x * conj y = (((‖x + 1 * y‖ ^ 2 : ℝ) : ℂ) -
       ((‖x + (-1) * y‖ ^ 2 : ℝ) : ℂ) + Complex.I * ((‖x + Complex.I * y‖ ^ 2 : ℝ) : ℂ)
       - Complex.I * ((‖x + (-Complex.I) * y‖ ^ 2 : ℝ) : ℂ)) / 4 := by
-    rw [mul_conj_eq_polarization x y, one_mul, neg_one_mul, neg_mul, ← sub_eq_add_neg,
-      ← sub_eq_add_neg]
+    have h := inner_eq_sum_norm_sq_div_four (𝕜 := ℂ) y x
+    simp only [RCLike.inner_apply, RCLike.I_to_complex, smul_eq_mul,
+      RCLike.ofReal_eq_complex_ofReal,
+      add_comm y, norm_sub_rev y] at h
+    have h1 : ‖Complex.I * x - y‖ = ‖x + Complex.I * y‖ := by
+      rw [show Complex.I * x - y = Complex.I * (x + Complex.I * y) by
+        rw [mul_add, ← mul_assoc, Complex.I_mul_I]; ring, norm_mul, Complex.norm_I, one_mul]
+    have h2 : ‖Complex.I * x + y‖ = ‖x - Complex.I * y‖ := by
+      rw [show Complex.I * x + y = Complex.I * (x - Complex.I * y) by
+        rw [mul_sub, ← mul_assoc, Complex.I_mul_I]; ring, norm_mul, Complex.norm_I, one_mul]
+    simp only [one_mul, neg_mul, ← sub_eq_add_neg, Complex.ofReal_pow, h, h1, h2]
+    ring
   have h1 : ∫ z, polyFun P z * conj (polyFun Q z) ∂polyMeasure ι α =
       ∑ ν ∈ S, P.coeff ν * conj (Q.coeff ν) / multiCoeff α ν := by
     simp_rw [hpol (polyFun P _) (polyFun Q _)]
@@ -147,7 +132,7 @@ theorem integral_polyFun_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) (P : M
     simp [hQ, MvPolynomial.coeff_monomial, hν.symm]
 
 /-- The coefficients of a function of `A²_α` are its Fourier coefficients. -/
-theorem integral_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) {F : (ι → ℂ) → ℂ}
+private theorem integral_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) {F : (ι → ℂ) → ℂ}
     {a : (ι →₀ ℕ) → ℂ} (h : IsPowerSeries α 2 F a) :
     MemLp F 2 (polyMeasure ι α) ∧ ∀ κ : ι →₀ ℕ,
       ∫ z, F z * conj (monomialFun κ z) ∂polyMeasure ι α = a κ / multiCoeff α κ := by
@@ -190,35 +175,37 @@ theorem integral_mul_conj_monomialFun {α : ℝ} (hα : 1 ≤ α) {F : (ι → �
 /-! ### The fibres of `l ↦ l.mapDomain Prod.fst` -/
 
 /-- The exponent with `l_{(i, 0)} = x_i` and `l_{(i, 1)} = y_i`. -/
-def pairExp (x : (ι →₀ ℕ) × (ι →₀ ℕ)) : ι × Fin 2 →₀ ℕ :=
+private def pairExp (x : (ι →₀ ℕ) × (ι →₀ ℕ)) : ι × Fin 2 →₀ ℕ :=
   x.1.mapDomain (fun i ↦ (i, 0)) + x.2.mapDomain (fun i ↦ (i, 1))
 
-theorem pairExp_apply_zero (x : (ι →₀ ℕ) × (ι →₀ ℕ)) (i : ι) : pairExp x (i, 0) = x.1 i := by
+private theorem pairExp_apply_zero (x : (ι →₀ ℕ) × (ι →₀ ℕ)) (i : ι) :
+    pairExp x (i, 0) = x.1 i := by
   have h0 : Function.Injective fun i : ι ↦ (i, (0 : Fin 2)) := fun _ _ h ↦ (Prod.mk.inj h).1
   rw [pairExp, Finsupp.add_apply, Finsupp.mapDomain_apply_of_injective h0,
     Finsupp.mapDomain_of_notMem_range _ _ (by simp), add_zero]
 
-theorem pairExp_apply_one (x : (ι →₀ ℕ) × (ι →₀ ℕ)) (i : ι) : pairExp x (i, 1) = x.2 i := by
+private theorem pairExp_apply_one (x : (ι →₀ ℕ) × (ι →₀ ℕ)) (i : ι) : pairExp x (i, 1) = x.2 i := by
   have h1 : Function.Injective fun i : ι ↦ (i, (1 : Fin 2)) := fun _ _ h ↦ (Prod.mk.inj h).1
   rw [pairExp, Finsupp.add_apply, Finsupp.mapDomain_apply_of_injective h1,
     Finsupp.mapDomain_of_notMem_range _ _ (by simp), zero_add]
 
-theorem pairExp_injective : Function.Injective (pairExp (ι := ι)) := by
+private theorem pairExp_injective : Function.Injective (pairExp (ι := ι)) := by
   intro x y h
   refine Prod.ext (Finsupp.ext fun i ↦ ?_) (Finsupp.ext fun i ↦ ?_)
   · rw [← pairExp_apply_zero x, ← pairExp_apply_zero y, h]
   · rw [← pairExp_apply_one x, ← pairExp_apply_one y, h]
 
-theorem mapDomain_fst_pairExp (x : (ι →₀ ℕ) × (ι →₀ ℕ)) :
+private theorem mapDomain_fst_pairExp (x : (ι →₀ ℕ) × (ι →₀ ℕ)) :
     (pairExp x).mapDomain Prod.fst = x.1 + x.2 := by
   rw [pairExp, Finsupp.mapDomain_add, ← Finsupp.mapDomain_comp, ← Finsupp.mapDomain_comp]
   simp
 
 /-- The set of the `l` with `l.mapDomain Prod.fst = κ`. -/
-def fibre (κ : ι →₀ ℕ) : Finset (ι × Fin 2 →₀ ℕ) := by
+private def fibre (κ : ι →₀ ℕ) : Finset (ι × Fin 2 →₀ ℕ) := by
   classical exact (Finset.HasAntidiagonal.antidiagonal κ).image pairExp
 
-theorem mem_fibre {κ : ι →₀ ℕ} {l : ι × Fin 2 →₀ ℕ} : l ∈ fibre κ ↔ l.mapDomain Prod.fst = κ := by
+private theorem mem_fibre {κ : ι →₀ ℕ} {l : ι × Fin 2 →₀ ℕ} :
+    l ∈ fibre κ ↔ l.mapDomain Prod.fst = κ := by
   classical
   simp only [fibre, Finset.mem_image, Finset.HasAntidiagonal.mem_antidiagonal]
   constructor
@@ -236,14 +223,15 @@ theorem mem_fibre {κ : ι →₀ ℕ} {l : ι × Fin 2 →₀ ℕ} : l ∈ fibr
     exact ⟨x, by rw [← mapDomain_fst_pairExp, hl, h], hl⟩
 
 /-- The fibre over `κ` has `c_2(κ) = ∏ (κ_i + 1)` elements. -/
-theorem card_fibre (κ : ι →₀ ℕ) : ((fibre κ).card : ℝ) = multiCoeff 2 κ := by
+private theorem card_fibre (κ : ι →₀ ℕ) : ((fibre κ).card : ℝ) = multiCoeff 2 κ := by
   classical
   rw [fibre, Finset.card_image_of_injective _ pairExp_injective, show (2 : ℝ) = 1 + 1 by norm_num,
     ← sum_antidiagonal_multiCoeff]
   simp [multiCoeff_one]
 
 /-- A sum over all the exponents, grouped by fibres. -/
-theorem tsum_fibre (f : (ι × Fin 2 →₀ ℕ) → ℝ≥0∞) : ∑' l, f l = ∑' κ, ∑ l ∈ fibre κ, f l := by
+private theorem tsum_fibre (f : (ι × Fin 2 →₀ ℕ) → ℝ≥0∞) :
+    ∑' l, f l = ∑' κ, ∑ l ∈ fibre κ, f l := by
   rw [← tsum_fiberwise f (Finsupp.mapDomain Prod.fst)]
   refine tsum_congr fun κ ↦ ?_
   have h : (Finsupp.mapDomain Prod.fst) ⁻¹' {κ} = (fibre κ : Set (ι × Fin 2 →₀ ℕ)) := by
@@ -252,40 +240,45 @@ theorem tsum_fibre (f : (ι × Fin 2 →₀ ℕ) → ℝ≥0∞) : ∑' l, f l =
   rw [tsum_congr_set_coe f h]
   exact Finset.tsum_subtype' _ f
 
+/-- The coefficient of `D P` at `κ` is the sum of the coefficients of `P` at the exponents in the
+support of `P` which lie over `κ`. -/
+private theorem coeff_diagonal_eq_sum_filter [DecidableEq ι] (P : MvPolynomial (ι × Fin 2) ℂ)
+    (κ : ι →₀ ℕ) :
+    (diagonal P).coeff κ = ∑ l ∈ P.support with l.mapDomain Prod.fst = κ, P.coeff l := by
+  rw [Finset.sum_filter]
+  conv_lhs => rw [P.as_sum]
+  rw [map_sum, MvPolynomial.coeff_sum]
+  refine Finset.sum_congr rfl fun l _ ↦ ?_
+  rw [diagonal, MvPolynomial.rename_monomial, MvPolynomial.coeff_monomial]
+
 /-- The coefficient of `D P` is the sum of the coefficients of `P` over the fibre. -/
-theorem coeff_diagonal (P : MvPolynomial (ι × Fin 2) ℂ) (κ : ι →₀ ℕ) :
+private theorem coeff_diagonal (P : MvPolynomial (ι × Fin 2) ℂ) (κ : ι →₀ ℕ) :
     (diagonal P).coeff κ = ∑ l ∈ fibre κ, P.coeff l := by
   classical
-  have h : (diagonal P).coeff κ =
-      ∑ l ∈ P.support, if l.mapDomain Prod.fst = κ then P.coeff l else 0 := by
-    conv_lhs => rw [P.as_sum]
-    rw [map_sum, MvPolynomial.coeff_sum]
-    refine Finset.sum_congr rfl fun l _ ↦ ?_
-    rw [diagonal, MvPolynomial.rename_monomial, MvPolynomial.coeff_monomial]
-  rw [h, ← Finset.sum_filter]
+  rw [coeff_diagonal_eq_sum_filter]
   refine Finset.sum_subset (fun l hl ↦ mem_fibre.2 (Finset.mem_filter.1 hl).2) fun l hl h ↦ ?_
   rw [Finset.mem_filter, not_and] at h
   by_contra hc
   exact h (MvPolynomial.mem_support_iff.2 hc) (mem_fibre.1 hl)
 
 /-- The extension `ℰ` on polynomials. -/
-def extend : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial (ι × Fin 2) ℂ :=
+private def extendPoly : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial (ι × Fin 2) ℂ :=
   (MvPolynomial.basisMonomials ι ℂ).constr ℂ fun κ ↦
     ∑ l ∈ fibre κ, MvPolynomial.monomial l (multiCoeff 2 κ : ℂ)⁻¹
 
-theorem extend_monomial (κ : ι →₀ ℕ) (c : ℂ) :
-    extend (MvPolynomial.monomial κ c) =
+private theorem extendPoly_monomial (κ : ι →₀ ℕ) (c : ℂ) :
+    extendPoly (MvPolynomial.monomial κ c) =
       c • ∑ l ∈ fibre κ, MvPolynomial.monomial l (multiCoeff 2 κ : ℂ)⁻¹ := by
   have h : MvPolynomial.monomial κ c = c • MvPolynomial.basisMonomials ι ℂ κ := by
     rw [MvPolynomial.coe_basisMonomials, MvPolynomial.smul_monomial, smul_eq_mul, mul_one]
-  rw [h, map_smul, extend, Module.Basis.constr_basis]
+  rw [h, map_smul, extendPoly, Module.Basis.constr_basis]
 
-theorem coeff_extend (P : MvPolynomial ι ℂ) (l : ι × Fin 2 →₀ ℕ) :
-    (extend P).coeff l = extendCoeff (fun κ ↦ P.coeff κ) l := by
+private theorem coeff_extendPoly (P : MvPolynomial ι ℂ) (l : ι × Fin 2 →₀ ℕ) :
+    (extendPoly P).coeff l = extendCoeff (fun κ ↦ P.coeff κ) l := by
   classical
   induction P using MvPolynomial.induction_on' with
   | monomial κ c =>
-    simp only [extend_monomial, extendCoeff, AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply,
+    simp only [extendPoly_monomial, extendCoeff, AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply,
       MvPolynomial.coeff_sum,
       MvPolynomial.coeff_monomial, smul_eq_mul]
     rw [Finset.sum_ite_eq']
@@ -297,7 +290,7 @@ theorem coeff_extend (P : MvPolynomial ι ℂ) (l : ι × Fin 2 →₀ ℕ) :
     simp only [extendCoeff, AddMonoidAlgebra.coeff_add, Finsupp.add_apply, add_div]
 
 /-- `D ∘ ℰ = id`. -/
-theorem diagonal_extend (P : MvPolynomial ι ℂ) : diagonal (extend P) = P := by
+private theorem diagonal_extendPoly (P : MvPolynomial ι ℂ) : diagonal (extendPoly P) = P := by
   induction P using MvPolynomial.induction_on' with
   | monomial κ c =>
     have h : ∀ l ∈ fibre κ, diagonal (MvPolynomial.monomial l (multiCoeff 2 κ : ℂ)⁻¹) =
@@ -306,13 +299,13 @@ theorem diagonal_extend (P : MvPolynomial ι ℂ) : diagonal (extend P) = P := b
     have hc : (multiCoeff 2 κ : ℂ) ≠ 0 := by
       exact_mod_cast (multiCoeff_pos two_pos κ).ne'
     have hcard : ((fibre κ).card : ℂ) = multiCoeff 2 κ := by exact_mod_cast card_fibre κ
-    rw [extend_monomial, map_smul, map_sum, Finset.sum_congr rfl h, Finset.sum_const,
+    rw [extendPoly_monomial, map_smul, map_sum, Finset.sum_congr rfl h, Finset.sum_const,
       ← Nat.cast_smul_eq_nsmul ℂ, hcard, smul_smul, MvPolynomial.smul_monomial, smul_eq_mul,
       mul_assoc, mul_inv_cancel₀ hc, mul_one]
   | add p q hp hq => rw [map_add, map_add, hp, hq]
 
 /-- The sum of `‖a_κ / c_2(κ)‖²` over the fibre of `κ`. -/
-theorem sum_fibre_enorm_extendCoeff (a : (ι →₀ ℕ) → ℂ) (κ : ι →₀ ℕ) :
+private theorem sum_fibre_enorm_extendCoeff (a : (ι →₀ ℕ) → ℂ) (κ : ι →₀ ℕ) :
     ∑ l ∈ fibre κ, ‖extendCoeff a l‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff 1 l) =
       ‖a κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff 2 κ) := by
   have h : ∀ l ∈ fibre κ, ‖extendCoeff a l‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff 1 l) =
@@ -330,99 +323,51 @@ theorem sum_fibre_enorm_extendCoeff (a : (ι →₀ ℕ) → ℂ) (κ : ι →�
     (ENNReal.ofReal (multiCoeff 2 κ)), ENNReal.mul_inv_cancel hc0 ENNReal.ofReal_ne_top, one_mul]
 
 /-- `ℰ` is an isometry on polynomials. -/
-theorem polyNorm_extend (P : MvPolynomial ι ℂ) :
-    polyNorm 1 2 (polyFun (extend P)) = polyNorm 2 2 (polyFun P) := by
+private theorem polyNorm_extendPoly (P : MvPolynomial ι ℂ) :
+    polyNorm 1 2 (polyFun (extendPoly P)) = polyNorm 2 2 (polyFun P) := by
   refine (ENNReal.pow_right_strictMono two_ne_zero).injective ?_
-  have h1 := (isPowerSeries_polyFun 1 2 (extend P)).polyNorm_two_sq le_rfl
+  have h1 := (isPowerSeries_polyFun 1 2 (extendPoly P)).polyNorm_two_sq le_rfl
   have h2 := (isPowerSeries_polyFun 2 2 P).polyNorm_two_sq one_le_two
   rw [h1, h2, tsum_fibre]
   refine tsum_congr fun κ ↦ ?_
-  simp only [coeff_extend]
+  simp only [coeff_extendPoly]
   exact sum_fibre_enorm_extendCoeff _ κ
 
 /-! ### The product of geometric series -/
 
-theorem summable_hasSum_prod_geometric_fin : ∀ (n : ℕ) (u : Fin n → ℂ), (∀ i, ‖u i‖ < 1) →
-    Summable (fun l : Fin n → ℕ ↦ ‖∏ i, u i ^ l i‖) ∧
-      HasSum (fun l : Fin n → ℕ ↦ ∏ i, u i ^ l i) (∏ i, (1 - u i)⁻¹) := by
-  intro n
-  induction n with
-  | zero => exact fun u _ ↦ ⟨(hasSum_fintype _).summable, by simp⟩
-  | succ n ih =>
-    intro u hu
-    have ih' : Summable (fun l : Fin n → ℕ ↦ ‖∏ i, u i.succ ^ l i‖) ∧
-        HasSum (fun l : Fin n → ℕ ↦ ∏ i, u i.succ ^ l i) (∏ i : Fin n, (1 - u i.succ)⁻¹) :=
-      ih (fun i ↦ u i.succ) fun i ↦ hu _
-    obtain ⟨h1, h2⟩ := ih'
-    have h0 : Summable fun k : ℕ ↦ ‖u 0 ^ k‖ := by
-      simpa only [norm_pow] using summable_geometric_of_lt_one (norm_nonneg _) (hu 0)
-    have hs : Summable fun x : ℕ × (Fin n → ℕ) ↦ ‖u 0 ^ x.1 * ∏ i, u i.succ ^ x.2 i‖ :=
-      (Summable.mul_of_nonneg h0 h1 (fun _ ↦ norm_nonneg _) fun _ ↦ norm_nonneg _).congr
-        fun _ ↦ (norm_mul _ _).symm
-    set e : ℕ × (Fin n → ℕ) ≃ (Fin (n + 1) → ℕ) := Fin.consEquiv fun _ : Fin (n + 1) ↦ ℕ
-    have he : ∀ x, ∏ i, u i ^ e x i = u 0 ^ x.1 * ∏ i, u i.succ ^ x.2 i := fun x ↦ by
-      rw [Fin.prod_univ_succ]
-      rfl
-    have hsum : HasSum (fun x : ℕ × (Fin n → ℕ) ↦ u 0 ^ x.1 * ∏ i, u i.succ ^ x.2 i)
-        (∏ i, (1 - u i)⁻¹) := by
-      rw [Fin.prod_univ_succ]
-      have h3 : HasSum (fun k : ℕ ↦ u 0 ^ k) (1 - u 0)⁻¹ := hasSum_geometric_of_norm_lt_one (hu 0)
-      exact HasSum.mul (f := fun k : ℕ ↦ u 0 ^ k) (g := fun l : Fin n → ℕ ↦ ∏ i, u i.succ ^ l i)
-        h3 h2 hs.of_norm
-    have he' : ∀ l, u 0 ^ (e.symm l).1 * ∏ i, u i.succ ^ (e.symm l).2 i = ∏ i, u i ^ l i :=
-      fun l ↦ by rw [← he, e.apply_symm_apply]
-    constructor
-    · refine (hs.comp_injective e.symm.injective).congr fun l ↦ ?_
-      rw [Function.comp_apply, he']
-    · have h4 := (e.symm.hasSum_iff (f := fun x : ℕ × (Fin n → ℕ) ↦
-        u 0 ^ x.1 * ∏ i, u i.succ ^ x.2 i)).2 hsum
-      exact h4.congr_fun fun l ↦ (he' l).symm
-
-/-- The expansion of `∏_{x ∈ T} (1 - u_x)⁻¹` into monomials. -/
-theorem summable_hasSum_monomialFun {X : Type*} (T : Finset X) (u : X → ℂ) (hu : ∀ x, ‖u x‖ < 1)
-    (h0 : ∀ x ∉ T, u x = 0) :
+/-- The expansion of `∏_{x ∈ T} (1 - u_x)⁻¹` into monomials, where `u` vanishes outside the
+finite set `T`. -/
+private theorem summable_hasSum_monomialFun {X : Type*} (T : Finset X) (u : X → ℂ)
+    (hu : ∀ x, ‖u x‖ < 1) (h0 : ∀ x ∉ T, u x = 0) :
     Summable (fun l : X →₀ ℕ ↦ ‖monomialFun l u‖) ∧
       HasSum (fun l : X →₀ ℕ ↦ monomialFun l u) (∏ x ∈ T, (1 - u x)⁻¹) := by
-  set e : Fin T.card ↪ X := T.equivFin.symm.toEmbedding.trans (Function.Embedding.subtype _)
-    with he
-  set g : (Fin T.card → ℕ) → X →₀ ℕ := fun l ↦ (Finsupp.equivFunOnFinite.symm l).embDomain e
+  set e : T ↪ X := Function.Embedding.subtype _
+  set g : (T → ℕ) → X →₀ ℕ := fun l ↦ (Finsupp.equivFunOnFinite.symm l).embDomain e
   have hg : Function.Injective g :=
     (Finsupp.embDomain_injective e).comp Finsupp.equivFunOnFinite.symm.injective
   have hzero : ∀ l ∉ range g, monomialFun l u = 0 := by
     intro l hl
     by_contra hne
-    refine hl ?_
-    have hsub : (l.support : Set X) ⊆ range e := by
-      intro x hx
-      have hxT : x ∈ T := by
-        by_contra hxT
-        refine hne (Finset.prod_eq_zero hx ?_)
-        dsimp only
-        rw [h0 x hxT, zero_pow (Finsupp.mem_support_iff.1 hx)]
-      exact ⟨T.equivFin ⟨x, hxT⟩, by simp [he]⟩
-    have hmem : l ∈ range (Finsupp.embDomain e : (Fin T.card →₀ ℕ) → X →₀ ℕ) :=
-      ⟨l.comapDomain e e.injective.injOn, by
-        rw [Finsupp.embDomain_eq_mapDomain, Finsupp.mapDomain_comapDomain _ e.injective _ hsub]⟩
-    obtain ⟨m, hm⟩ := hmem
-    exact ⟨m, by simp only [g]; rw [← hm]; congr 1; ext; simp⟩
-  have hcomp : (fun l : X →₀ ℕ ↦ monomialFun l u) ∘ g = fun l ↦ ∏ i, u (e i) ^ l i := by
+    have hsub : (l.support : Set X) ⊆ range e := fun x hx ↦ by
+      refine ⟨⟨x, by_contra fun hxT ↦ hne (Finset.prod_eq_zero hx ?_)⟩, rfl⟩
+      simp only [h0 x hxT, zero_pow (Finsupp.mem_support_iff.1 hx)]
+    refine hl ⟨fun x ↦ l x, ?_⟩
+    have h : g (fun x ↦ l x) = (l.comapDomain e e.injective.injOn).embDomain e :=
+      congrArg (Finsupp.embDomain e) (Finsupp.ext fun _ ↦ rfl)
+    rw [h, Finsupp.embDomain_eq_mapDomain, Finsupp.mapDomain_comapDomain _ e.injective _ hsub]
+  have hcomp : (fun l : X →₀ ℕ ↦ monomialFun l u) ∘ g = fun l ↦ ∏ x : T, u x ^ l x := by
     funext l
-    simp only [Function.comp_def, g, monomialFun, Finsupp.prod_embDomain]
+    simp only [Function.comp_apply, g, monomialFun, Finsupp.prod_embDomain]
     rw [Finsupp.prod_fintype _ _ fun _ ↦ pow_zero _]
-    simp
-  have hprod : ∏ i, (1 - u (e i))⁻¹ = ∏ x ∈ T, (1 - u x)⁻¹ := by
-    rw [← Finset.prod_coe_sort T]
-    exact T.equivFin.symm.prod_comp fun x : T ↦ (1 - u x)⁻¹
-  obtain ⟨h1, h2⟩ := summable_hasSum_prod_geometric_fin T.card (fun i ↦ u (e i)) fun i ↦ hu _
+    rfl
   constructor
   · refine (hg.summable_iff fun l hl ↦ by rw [hzero l hl, norm_zero]).1 ?_
-    exact h1.congr fun l ↦ congrArg norm (congrFun hcomp l).symm
-  · rw [← hg.hasSum_iff hzero, hcomp, ← hprod]
-    exact h2
-
-end Diag
-
-open Diag
+    refine (TauCeti.hasSum_prod_geometric_of_norm_lt_one (r := fun x : T ↦ ‖u x‖)
+      fun x ↦ by rw [norm_norm]; exact hu x).summable.congr fun l ↦ ?_
+    simp only [Function.comp_apply, ← norm_pow, ← norm_prod]
+    exact congrArg norm (congrFun hcomp l).symm
+  · rw [← hg.hasSum_iff hzero, hcomp, ← Finset.prod_coe_sort T]
+    exact TauCeti.hasSum_prod_geometric_of_norm_lt_one fun x : T ↦ hu x
 
 /-- **Lemma 18** (`ι` with one element) and its tensorization: `D` is a contraction from `H²` to
 `A²`. -/
@@ -453,12 +398,12 @@ theorem IsPowerSeries.exists_extend {F : (ι → ℂ) → ℂ} {a : (ι →₀ �
     ∃ G, IsPowerSeries 1 2 G (extendCoeff a) ∧ polyNorm 1 2 G = polyNorm 2 2 F := by
   have hb : ∀ P : ℕ → MvPolynomial ι ℂ,
       (∀ κ, Tendsto (fun k ↦ (P k).coeff κ) atTop (𝓝 (a κ))) →
-        ∀ l, Tendsto (fun k ↦ (extend (P k)).coeff l) atTop (𝓝 (extendCoeff a l)) := by
+        ∀ l, Tendsto (fun k ↦ (extendPoly (P k)).coeff l) atTop (𝓝 (extendCoeff a l)) := by
     intro P hP l
-    simp only [coeff_extend, extendCoeff]
+    simp only [coeff_extendPoly, extendCoeff]
     exact (hP _).div_const _
-  obtain ⟨G, hG, -⟩ := IsPowerSeries.exists_map (β := 1) (q := 2) two_pos extend 1
-    (fun P ↦ by rw [ENNReal.coe_one, one_mul, polyNorm_extend]) hb two_pos h
+  obtain ⟨G, hG, -⟩ := IsPowerSeries.exists_map (β := 1) (q := 2) two_pos extendPoly 1
+    (fun P ↦ by rw [ENNReal.coe_one, one_mul, polyNorm_extendPoly]) hb two_pos h
   refine ⟨G, hG, (ENNReal.pow_right_strictMono two_ne_zero).injective ?_⟩
   rw [hG.polyNorm_two_sq le_rfl, h.polyNorm_two_sq one_le_two, tsum_fibre]
   exact tsum_congr fun κ ↦ sum_fibre_enorm_extendCoeff _ κ
@@ -505,7 +450,7 @@ theorem integral_extensionKernel {F : (ι → ℂ) → ℂ} {a : (ι →₀ ℕ)
     exact mul_le_mul_of_nonneg_left (mul_le_of_le_one_right (norm_nonneg _) hz) (norm_nonneg _)
   have hK : ∀ᵐ z ∂polyMeasure ι 2, ∑' l, f l z =
       F z * ∏ i ∈ s, (1 - ξ (i, 0) * conj (z i))⁻¹ * (1 - ξ (i, 1) * conj (z i))⁻¹ := by
-    filter_upwards [ae_norm_le_one 2 s] with z hz
+    filter_upwards [ae_norm_le_one_polyMeasure 2 s] with z hz
     have hu : ∀ x : ι × Fin 2, ‖ξ x * conj (z x.1)‖ < 1 := fun x ↦ by
       by_cases hx : x.1 ∈ s
       · rw [norm_mul, RCLike.norm_conj]
@@ -547,14 +492,7 @@ theorem symbolPairing_extendCoeff (ρ : (ι →₀ ℕ) → ℂ) (P : MvPolynomi
     Finset.sum_subset hsub fun κ _ hκ ↦ by
       rw [MvPolynomial.notMem_support_iff.1 hκ, zero_mul, zero_div]]
   refine Finset.sum_congr rfl fun κ _ ↦ ?_
-  have h : (diagonal P).coeff κ = ∑ l ∈ P.support with l.mapDomain Prod.fst = κ, P.coeff l := by
-    rw [coeff_diagonal]
-    refine (Finset.sum_subset (fun l hl ↦ mem_fibre.2 (Finset.mem_filter.1 hl).2)
-      fun l hl h ↦ ?_).symm
-    rw [Finset.mem_filter, not_and] at h
-    by_contra hc
-    exact h (MvPolynomial.mem_support_iff.2 hc) (mem_fibre.1 hl)
-  rw [h, Finset.sum_mul, Finset.sum_div]
+  rw [coeff_diagonal_eq_sum_filter, Finset.sum_mul, Finset.sum_div]
   refine Finset.sum_congr rfl fun l hl ↦ ?_
   rw [extendCoeff, (Finset.mem_filter.1 hl).2, multiCoeff_one, Complex.ofReal_one, div_one,
     mul_div_assoc]
@@ -592,12 +530,12 @@ theorem singularNumber_extendCoeff (n : ℕ) (ρ : (ι →₀ ℕ) → ℂ) :
     rw [symbolPairing_extendCoeff, map_mul]
     rfl
   · refine le_iInf₂ fun K hK ↦ ?_
-    refine iInf₂_le_of_le (K.compl₁₂ extend extend) (hrank K extend hK) ?_
+    refine iInf₂_le_of_le (K.compl₁₂ extendPoly extendPoly) (hrank K extendPoly hK) ?_
     refine iSup₂_le fun f g ↦ iSup₂_le fun hf hg ↦ ?_
-    refine le_iSup₂_of_le (extend f) (extend g) <| le_iSup₂_of_le
-      ((polyNorm_extend f).trans_le hf) ((polyNorm_extend g).trans_le hg) <| le_of_eq ?_
+    refine le_iSup₂_of_le (extendPoly f) (extendPoly g) <| le_iSup₂_of_le
+      ((polyNorm_extendPoly f).trans_le hf) ((polyNorm_extendPoly g).trans_le hg) <| le_of_eq ?_
     dsimp only
-    rw [symbolPairing_extendCoeff, map_mul, diagonal_extend, diagonal_extend]
+    rw [symbolPairing_extendCoeff, map_mul, diagonal_extendPoly, diagonal_extendPoly]
     rfl
 
 /-- **Theorem 20 (b)**: equality of the norms. -/

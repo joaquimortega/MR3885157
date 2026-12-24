@@ -12,8 +12,9 @@ For `κ : ι →₀ ℕ` the fibre `{l : ι×Fin 2 →₀ ℕ : l.mapDomain Prod
 * `hankelNorm_extendCoeff`: `n = 0`. `schattenPow_extendCoeff`: termwise.
 
 ## Implementation notes
-* Proofs follow the text. Helpers are in the namespace `ContractiveBergman.Diag` of `Diagonal.lean`; some (`measurable_polyFun`, `memLp_polyFun`, `ae_norm_le_one`) are general facts on `𝐦_α` used again in `Carleson`.
+The proofs follow the text, with these differences.
+* Auxiliary declarations are private in `Diagonal.lean`.
 * The fibre over `κ` is the image of the antidiagonal of `κ`; its cardinality `c_2(κ)` is `sum_antidiagonal_multiCoeff` with `α = β = 1`.
 * Orthogonality `∫P conj(z^κ)d𝐦_α = P_κ/c_α(κ)` is obtained by polarization from `polyNorm_two_sq_polyFun`.
+* The product of the geometric series is `TauCeti.hasSum_prod_geometric_of_norm_lt_one`.
 * In `integral_extensionKernel` the index set of the series is not countable for general `ι`; the sum is restricted to the (countable) support of `l ↦ ξ^l` before exchanging sum and integral.
-* The sections of `Diagonal.lean` are `noncomputable`.

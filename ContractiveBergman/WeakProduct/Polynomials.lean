@@ -11,8 +11,11 @@ public import ContractiveBergman.Polydisc
 /-!
 # Polynomials and the pairing with a symbol
 
-Facts on polynomials, on the spaces `A^p(𝔻^ι)` with respect to `𝐦₂` and on `symbolPairing` used
-for the weak products.
+General facts used in Sections 4 and 5 of the paper (weak products, Hilbert–Schmidt forms, the
+diagonal operator and Carleson measures): algebra of `polyFun`, the triangle and Hölder
+inequalities for the norms of `A^p(𝔻^ι)` with respect to `𝐦₂` and series in `A¹`, the pairing
+`symbolPairing` as a linear map, bounds for the coefficients of a polynomial, and integrals with
+respect to the circle measure and `𝐦₂` on the disc.
 -/
 
 @[expose] public section
@@ -26,27 +29,20 @@ variable {ι : Type*}
 
 /-! ### Polynomials and measurability -/
 
-/-- Polynomials are measurable. -/
-theorem measurable_polyFun (P : MvPolynomial ι ℂ) : Measurable (polyFun P) := by
-  unfold polyFun
-  induction P using MvPolynomial.induction_on with
-  | C a => simp
-  | add p q hp hq => simp only [map_add]; exact hp.add hq
-  | mul_X p i hp => simp only [map_mul, MvPolynomial.eval_X]; exact hp.mul (measurable_pi_apply i)
-
 /-- Polynomials are a.e. strongly measurable. -/
 theorem aesm_polyFun (P : MvPolynomial ι ℂ) :
     AEStronglyMeasurable (polyFun P) (polyMeasure ι 2) :=
   (measurable_polyFun P).aestronglyMeasurable
 
+/-- Polynomials belong to `L²(𝐦_α)`. -/
+theorem memLp_polyFun (α : ℝ) (P : MvPolynomial ι ℂ) : MemLp (polyFun P) 2 (polyMeasure ι α) := by
+  have h := polyNorm_polyFun_lt_top α 2 P
+  rw [polyNorm, ENNReal.ofReal_ofNat] at h
+  exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 h
+
 /-- `polyFun` is additive. -/
 theorem polyFun_add (P Q : MvPolynomial ι ℂ) :
     polyFun (P + Q) = polyFun P + polyFun Q := by
-  ext z; simp [polyFun]
-
-/-- `polyFun` commutes with subtraction. -/
-theorem polyFun_sub (P Q : MvPolynomial ι ℂ) :
-    polyFun (P - Q) = polyFun P - polyFun Q := by
   ext z; simp [polyFun]
 
 /-- `polyFun` is multiplicative. -/
@@ -104,9 +100,7 @@ theorem memBergmanPoly_polyFun (p : ℝ) (P : MvPolynomial ι ℂ) :
 
 /-- `0` belongs to `A^p`. -/
 theorem memBergmanPoly_zero (p : ℝ) : MemBergmanPoly 2 p (0 : (ι → ℂ) → ℂ) :=
-  fun ε hε ↦ ⟨0, by
-    have : polyFun (0 : MvPolynomial ι ℂ) = 0 := by ext; simp [polyFun]
-    rwa [this, sub_zero, polyNorm_zero]⟩
+  fun ε hε ↦ ⟨0, by rwa [polyFun_zero, sub_zero, polyNorm_zero]⟩
 
 /-- `A^p` is stable under scalars. -/
 theorem memBergmanPoly_const_smul {p : ℝ} {F : (ι → ℂ) → ℂ} (hF : MemBergmanPoly 2 p F)
@@ -221,14 +215,6 @@ theorem symbolPairing_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (μ : �
 
 /-! ### Bounds for the coefficients -/
 
-/-- `c_α(κ) ≥ 1` for `α ≥ 1`. -/
-theorem one_le_multiCoeff {α : ℝ} (hα : 1 ≤ α) (κ : ι →₀ ℕ) : 1 ≤ multiCoeff α κ := by
-  refine Finset.prod_induction _ (1 ≤ ·) (fun _ _ ↦ one_le_mul_of_one_le_of_one_le) le_rfl
-    fun i _ ↦ Finset.prod_induction _ (1 ≤ ·) (fun _ _ ↦ one_le_mul_of_one_le_of_one_le) le_rfl
-      fun j _ ↦ ?_
-  rw [one_le_div (by positivity)]
-  linarith
-
 /-- A coefficient is bounded by the norm of `A²_α`. -/
 theorem enorm_coeff_sq_div_le {α : ℝ} (hα : 1 ≤ α) (P : MvPolynomial ι ℂ) (κ : ι →₀ ℕ) :
     ‖P.coeff κ‖ₑ ^ 2 / ENNReal.ofReal (multiCoeff α κ) ≤ polyNorm α 2 (polyFun P) ^ 2 := by
@@ -275,5 +261,69 @@ theorem eq_zero_of_polyNorm_two_eq_zero {P : MvPolynomial ι ℂ}
   rcases this with h1 | h1
   · simpa using h1
   · exact absurd h1 ENNReal.ofReal_ne_top
+
+/-! ### The circle and the disc -/
+
+/-- `𝐦₁` is the circle measure. -/
+theorem bergmanMeasure_one : bergmanMeasure 1 = circleMeasure :=
+  ite_eq_left le_rfl
+
+/-- The circle measure is a probability measure. -/
+instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure :=
+  bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
+
+/-- The circle measure is carried by the unit circle. -/
+theorem ae_norm_eq_one_circleMeasure : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
+  have hm : Measurable fun θ : UnitAddCircle ↦ (AddCircle.toCircle θ : ℂ) :=
+    (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable
+  rw [circleMeasure, ae_map_iff hm.aemeasurable]
+  · exact Eventually.of_forall fun θ ↦ Circle.norm_coe _
+  · exact measurableSet_eq_fun measurable_norm measurable_const
+
+/-- The integral of a function of `|w|²` against `𝐦₂`: `|w|²` is uniformly distributed on
+`[0, 1]`. -/
+theorem lintegral_bergmanMeasure_two {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
+    ∫⁻ w, g (‖w‖ ^ 2) ∂bergmanMeasure 2 = ∫⁻ t in Icc (0 : ℝ) 1, g t := by
+  have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / ((2 : ℝ) - 1))) : ℂ) * y.2 := by
+    fun_prop
+  have hmg : Measurable fun w : ℂ ↦ g (‖w‖ ^ 2) := by fun_prop
+  have h1 : ∫⁻ w, g (‖w‖ ^ 2) ∂bergmanMeasure 2 =
+      ∫⁻ x in Icc (0 : ℝ) 1, g (1 - x) := by
+    rw [bergmanMeasure_eq_map one_lt_two, lintegral_map hmg hm,
+      lintegral_prod _ (by exact (hmg.comp hm).aemeasurable)]
+    refine setLIntegral_congr_fun measurableSet_Icc fun x hx ↦ ?_
+    have h2 : ∀ᵐ ζ ∂circleMeasure,
+        g (‖(√(1 - x ^ (1 / ((2 : ℝ) - 1))) : ℂ) * ζ‖ ^ 2) = g (1 - x) := by
+      filter_upwards [ae_norm_eq_one_circleMeasure] with ζ hζ
+      have h3 : 1 / ((2 : ℝ) - 1) = 1 := by norm_num
+      rw [norm_mul, hζ, mul_one, h3, Real.rpow_one, Complex.norm_of_nonneg (Real.sqrt_nonneg _),
+        Real.sq_sqrt (sub_nonneg.2 hx.2)]
+    rw [lintegral_congr_ae h2, lintegral_const, measure_univ, mul_one]
+  have h4 : MeasurePreserving (fun x : ℝ ↦ 1 - x) (volume.restrict (Icc (0 : ℝ) 1))
+      (volume.restrict (Icc (0 : ℝ) 1)) := by
+    have h := (volume.measurePreserving_sub_left (1 : ℝ)).restrict_preimage
+      (measurableSet_Icc (a := (0 : ℝ)) (b := 1))
+    rwa [preimage_const_sub_Icc, sub_self, sub_zero] at h
+  rw [h1]
+  exact h4.lintegral_comp hg
+
+/-- The moments of `𝐦₂`: `∫ |w|^p d𝐦₂ = 2 / (2 + p)`. -/
+theorem lintegral_enorm_rpow_bergmanMeasure_two {p : ℝ} (hp : 0 < p) :
+    ∫⁻ w, ‖w‖ₑ ^ p ∂bergmanMeasure 2 = ENNReal.ofReal (2 / (2 + p)) := by
+  have h : ∀ w : ℂ, ‖w‖ₑ ^ p = ENNReal.ofReal ((‖w‖ ^ 2) ^ (p / 2)) := fun w ↦ by
+    rw [← Real.rpow_natCast_mul (norm_nonneg _), show ((2 : ℕ) : ℝ) * (p / 2) = p by
+      push_cast; ring, ← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp.le]
+  simp only [h]
+  have hc : Continuous fun t : ℝ ↦ t ^ (p / 2) :=
+    Real.continuous_rpow_const (by positivity)
+  rw [lintegral_bergmanMeasure_two (g := fun t ↦ ENNReal.ofReal (t ^ (p / 2)))
+    hc.measurable.ennreal_ofReal, ← ofReal_integral_eq_lintegral_ofReal hc.integrableOn_Icc
+    ((ae_restrict_iff' measurableSet_Icc).2 (Eventually.of_forall fun t ht ↦
+      Real.rpow_nonneg ht.1 _)), integral_Icc_eq_integral_Ioc,
+    ← intervalIntegral.integral_of_le zero_le_one,
+    integral_rpow (Or.inl (by linarith)), Real.one_rpow, Real.zero_rpow (by positivity)]
+  congr 1
+  field_simp
+  ring
 
 end ContractiveBergman.WeakProduct
