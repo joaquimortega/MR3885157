@@ -7,6 +7,7 @@ module
 
 public import Mathlib
 public import ContractiveBergman.Inclusion
+public import ContractiveBergman.Variational.Radial
 
 /-!
 # The variational problem of Section 2: Lemma 5
@@ -38,6 +39,13 @@ def sobolevEnergy (α : ℝ) (u : ℂ → ℝ) (G : ℂ → ℂ →L[ℝ] ℝ) :
 /-- The constraint (12), `α ∫ |u|^{2q/p} dμ = 1`, where `2q/p = 2(α+1)/α`. -/
 def IsNormalizedSobolev (α : ℝ) (u : ℂ → ℝ) : Prop :=
   ENNReal.ofReal α * ∫⁻ w, ‖u w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure = 1
+
+/-- The sharp Sobolev inequality behind Lemma 5: the functional (11) is at least `1 / (α - 1)` times
+the power `2/s` of `α ∫ |u|^s dμ`, `s = 2(α+1)/α`. -/
+theorem sobolev_inequality (hα : 1 < α) {u : ℂ → ℝ} {G : ℂ → ℂ →L[ℝ] ℝ} (h : IsSobolevPair u G) :
+    (ENNReal.ofReal α * ∫⁻ w, ‖u w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure) ^ (α / (α + 1)) ≤
+      ENNReal.ofReal ((α - 1) * sobolevEnergy α u G) := by
+  sorry
 
 /-- **Lemma 5**: the constrained variational problem given by (11) and (12) has a minimizer that is
 smooth in `𝔻`. -/

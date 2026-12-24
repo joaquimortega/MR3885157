@@ -13,6 +13,8 @@ definitions (a hint for the unfolding, which is not part of their meaning), and 
 
 namespace ComplexConjugate
 end ComplexConjugate
+namespace ContDiff
+end ContDiff
 namespace ENNReal
 end ENNReal
 namespace Filter
@@ -27,6 +29,8 @@ namespace Set
 end Set
 namespace Topology
 end Topology
+namespace WeakProduct
+end WeakProduct
 
 run_cmd do
   let source := `ContractiveBergman.Defs
@@ -265,13 +269,54 @@ end
 end
 
 run_cmd do
+  let source := `ContractiveBergman.Variational
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public noncomputable section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ContDiff Topology
+
+namespace ContractiveBergman
+
+variable {α : ℝ}
+
+/-- `u` belongs to the Sobolev space `W^{1,2}(𝔻)` of the hyperbolic plane, with gradient `G`: it is
+the limit of smooth functions with compact support in the disc, in the norm
+`(∫ |u|² dμ + ∫ |∇_H u|² dμ)^{1/2}`. -/
+def IsSobolevPair (u : ℂ → ℝ) (G : ℂ → ℂ →L[ℝ] ℝ) : Prop :=
+  ∃ U : ℕ → ℂ → ℝ, (∀ n, ContDiff ℝ ∞ (U n) ∧ HasCompactSupport (U n) ∧ tsupport (U n) ⊆ ball 0 1) ∧
+    Tendsto (fun n ↦ eLpNorm (U n - u) 2 moebiusMeasure) atTop (𝓝 0) ∧
+    Tendsto (fun n ↦ eLpNorm (fderiv ℝ (U n) - G) 2 (volume.restrict (ball 0 1))) atTop (𝓝 0)
+
+/-- The functional (11), `(α-2)/(α-1) ∫ |u|² dμ + 4/(α(α-1)) ∫ |∇_H u|² dμ`, for a function `u` with
+gradient `G`. -/
+def sobolevEnergy (α : ℝ) (u : ℂ → ℝ) (G : ℂ → ℂ →L[ℝ] ℝ) : ℝ :=
+  (α - 2) / (α - 1) * ∫ w, u w ^ 2 ∂moebiusMeasure +
+    4 / (α * (α - 1)) * ∫ w, ((1 - ‖w‖ ^ 2) / 2 * ‖G w‖) ^ 2 ∂moebiusMeasure
+
+/-- The constraint (12), `α ∫ |u|^{2q/p} dμ = 1`, where `2q/p = 2(α+1)/α`. -/
+def IsNormalizedSobolev (α : ℝ) (u : ℂ → ℝ) : Prop :=
+  ENNReal.ofReal α * ∫⁻ w, ‖u w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure = 1
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
   let source := `ContractiveBergman.OneVar
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
 section
 
-@[expose] public section
+@[expose] public noncomputable section
 
 open MeasureTheory Metric Set Filter
 
@@ -1076,6 +1121,44 @@ end
 end
 
 run_cmd do
+  let source := `ContractiveBergman.Variational
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public noncomputable section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ContDiff Topology
+
+namespace ContractiveBergman
+
+variable {α : ℝ}
+
+/-- The sharp Sobolev inequality behind Lemma 5: the functional (11) is at least `1 / (α - 1)` times
+the power `2/s` of `α ∫ |u|^s dμ`, `s = 2(α+1)/α`. -/
+theorem sobolev_inequality (hα : 1 < α) {u : ℂ → ℝ} {G : ℂ → ℂ →L[ℝ] ℝ} (h : IsSobolevPair u G) :
+    (ENNReal.ofReal α * ∫⁻ w, ‖u w‖ₑ ^ (2 * (α + 1) / α) ∂moebiusMeasure) ^ (α / (α + 1)) ≤
+      ENNReal.ofReal ((α - 1) * sobolevEnergy α u G) := by
+  sorry
+
+/-- **Lemma 5**: the constrained variational problem given by (11) and (12) has a minimizer that is
+smooth in `𝔻`. -/
+theorem lemma5 (hα : 1 < α) :
+    ∃ u : ℂ → ℝ, ContDiffOn ℝ ∞ u (ball 0 1) ∧ IsSobolevPair u (fderiv ℝ u) ∧
+      IsNormalizedSobolev α u ∧ ∀ (v : ℂ → ℝ) (G : ℂ → ℂ →L[ℝ] ℝ), IsSobolevPair v G →
+        IsNormalizedSobolev α v → sobolevEnergy α u (fderiv ℝ u) ≤ sobolevEnergy α v G := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
   let source := `ContractiveBergman.WeakProduct
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
@@ -1089,6 +1172,8 @@ open MeasureTheory Metric Set Filter
 open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
+
+open WeakProduct
 
 variable {ι : Type*}
 
@@ -1105,7 +1190,8 @@ theorem hankelNorm_le_functionalNorm (ρ : (ι →₀ ℕ) → ℂ) :
 /-- The coefficients with finitely supported symbol: the easy half of Lemma 14 for all functions. -/
 theorem enorm_sum_le_hankelNorm_mul_weakNorm {f : (ι → ℂ) → ℂ} {a : (ι →₀ ℕ) → ℂ}
     (hf : IsPowerSeries 2 1 f a) (ρ : (ι →₀ ℕ) →₀ ℂ) :
-    ‖∑ κ ∈ ρ.support, a κ * ρ κ / multiCoeff 2 κ‖ₑ ≤ hankelNorm 2 (fun κ ↦ ρ κ) * weakNorm f := by
+    ‖∑ κ ∈ ρ.support, a κ * ρ κ / multiCoeff 2 κ‖ₑ ≤
+      hankelNorm 2 (fun κ ↦ ρ κ) * weakNorm f := by
   sorry
 
 /-- **Lemma 14**, first part: `‖H_φ‖` is the norm of `φ` in the dual of `A² ⊙ A²`. -/

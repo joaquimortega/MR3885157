@@ -16,4 +16,5 @@ public import ContractiveBergman.Sphere
 public import ContractiveBergman.SphereRemark
 public import ContractiveBergman.Tensor
 public import ContractiveBergman.Variational
+public import ContractiveBergman.Variational.Radial
 public import ContractiveBergman.WeakProduct
