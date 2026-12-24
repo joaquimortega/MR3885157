@@ -73,7 +73,7 @@ classification:
 status:
   scope: >-
     103 theorems checked by comparator, without sorry and without hypotheses from the literature.
-    37 files, 18134 lines, and the copied folder Monotonicity/.
+    37 files, 18522 lines, and the copied folder Monotonicity/.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -235,7 +235,7 @@ status:
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.polyNorm_le_polyNorm"
-      file: "ContractiveBergman/Polydisc.lean"
+      file: "ContractiveBergman/Polydisc/Basic.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
@@ -403,7 +403,7 @@ status:
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.map_cayley_discMeasure"
-      file: "ContractiveBergman/Dirichlet.lean"
+      file: "ContractiveBergman/Dirichlet/Cayley.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
@@ -415,13 +415,13 @@ status:
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.exists_isBohrLift_lt_enorm_tsum"
-      file: "ContractiveBergman/Dirichlet.lean"
+      file: "ContractiveBergman/Dirichlet/Sharp.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.lintegral_halfPlane_le"
-      file: "ContractiveBergman/Dirichlet.lean"
+      file: "ContractiveBergman/Dirichlet/Olsen.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
@@ -475,19 +475,19 @@ status:
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.hankelNorm_hilbertSymbol_lt_top"
-      file: "ContractiveBergman/HilbertForm.lean"
+      file: "ContractiveBergman/HilbertForm/Bounded.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.hilbertSymbol_not_compact"
-      file: "ContractiveBergman/HilbertForm.lean"
+      file: "ContractiveBergman/HilbertForm/NonCompact.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "ContractiveBergman.theorem16"
-      file: "ContractiveBergman/HilbertForm.lean"
+      file: "ContractiveBergman/HilbertForm/Bounded.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
@@ -708,7 +708,7 @@ automation:
         Each implementer worked in its own git worktree with a memory-capped build wrapper; a script listed
         at every merge the statements that had changed.
       cost:
-        wall_time: "about 5 hours"
+        wall_time: "about 4 and a half hours"
         spend_usd: "subscription-based usage"
         hardware: "API-only; Lean builds on one Linux workstation"
       prompting_notes: >-

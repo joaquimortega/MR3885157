@@ -47,8 +47,8 @@ A corrected version of the paper is [`fixed/contractive_bergman_fixed.pdf`](fixe
 
 ## Status
 
-**No `sorry`, no hypothesis from the literature.** The main theorems depend only on `propext`, `Classical.choice` and `Quot.sound`. @N@ theorems are accepted by [comparator](https://github.com/leanprover/comparator) against the self-contained file
-[`ContractiveBergmanChallenge.lean`](ContractiveBergmanChallenge.lean) (see [`comparator/README.md`](comparator/README.md)). The library `ContractiveBergman` (@L@ lines, @F@ files) builds without warnings with the Mathlib standard linter set; see [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
+**No `sorry`, no hypothesis from the literature.** The main theorems depend only on `propext`, `Classical.choice` and `Quot.sound`. 103 theorems are accepted by [comparator](https://github.com/leanprover/comparator) against the self-contained file
+[`ContractiveBergmanChallenge.lean`](ContractiveBergmanChallenge.lean) (see [`comparator/README.md`](comparator/README.md)). The library `ContractiveBergman` (18522 lines, 37 files) builds without warnings with the Mathlib standard linter set; see [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
 
 The folder [`Monotonicity/`](Monotonicity/README.md) is a copy of a part of another formalization, [`joaquimortega/MR4929479`](https://github.com/joaquimortega/MR4929479): the comparison theorem used for Theorem 1, and the isoperimetric inequality of the hyperbolic plane.
 
