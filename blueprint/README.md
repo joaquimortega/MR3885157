@@ -16,7 +16,7 @@ One file per module; the Lean statements are in `ContractiveBergman/<Module>.lea
 | M11_HilbertSchmidt | `HilbertSchmidt` | Theorem 17 | M06, M07 |
 | M12_Diagonal | `Diagonal` | Lemmas 18, 19, Theorem 20 | M06 |
 | M13_Carleson | `Carleson` | Section 5 | M08, M12 |
-| M14_Variational | `Variational` | Lemma 5 | M02 (optional, last) |
+| M14_Variational | `Variational` | Lemma 5 | M02, `Monotonicity` |
 
 Notation: `m_α` = `bergmanMeasure α`; `‖f‖_{α,p}` = `bergmanNorm α p f` (one variable) or `polyNorm α p` (several variables);
 `c_α(j)` = `binomCoeff`, `c_α(κ)` = `multiCoeff`, `d_α(n)` = `divisorFun`; `⟨P,φ⟩` = `symbolPairing 2 ρ P` where `φ = ∑ conj(ρ_κ) z^κ`.
