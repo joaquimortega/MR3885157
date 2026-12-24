@@ -27,3 +27,14 @@ Polynomials `P : MvPolynomial ι ℂ`; `‖P‖_{α,p}` = `polyNorm α p (polyFu
 13. **`polyNorm_two_sq`**: `‖P_k‖² → ‖F‖²`, and `∑|P_{k,κ}-a_κ|²/c_α(κ) → 0` gives `‖P_k‖² → ∑|a_κ|²/c_α(κ)`. **`exists_isPowerSeries_two`**: choose finite sets `s_1 ⊂ s_2 ⊂ …` of indices with tails `< 1/k²`; the partial sums `P_k` are Cauchy; limit as in 9; for `κ` with `a_κ ≠ 0` eventually `κ ∈ s_k` because the tail is `≥ |a_κ|²/c`, otherwise.
 14. **Lemma 9.** (⇐) `eLpNorm_dilate_le` with `K = 1` and Theorem 6 (`n = 3`, `α = 2`). (⇒) for polynomials in the variable `i` the inequality is the one-variable one (the law of `z_i` is `m₂`): `le_sqrt_of_contractive`. **`dilate_bounded`**: for `i` in the exceptional set, `r_i < 1`, and (6) gives
     `|f(r_iw)| ≤ (1-r_i²)^{-2/p}‖f‖_{2,p}`, so `K_i = (1-r_i²)^{-2/p}`. **`not_dilate_bounded`**: `P = X_i^n`: `‖z^n‖_{2,p} = (2/(np+2))^{1/p}`; the quotient of the norms is `(2/(nq+2))^{1/q}((np+2)/2)^{1/p} → ∞` since `1/p > 1/q`.
+
+## Implementation notes
+Files: `Polydisc/Basic.lean` (polynomials, orthogonality, steps 1-5, sums of `c_α(κ)`), `Polydisc/Lp.lean` (`L^p` for all `0 < p < ∞`), `Polydisc.lean` (the public statements, steps 6-14).
+`twoExp α p = max α (2α/p)` is the `β` of step 5.
+* **4.** Orthogonality uses `infinitePi_map_restrict` and the one-variable moments; `∫ w^j w̄^k dm_α = 0` by rotation invariance of the circle measure, `= 1/c_α(j)` from `bergmanNorm_two_sq`.
+* **6, 8.** One inequality for all `0 < p`: `‖f+g‖^{min p 1} ≤ ‖f‖^{min p 1} + ‖g‖^{min p 1}` (`eLpNorm_rpow_min_add_le`); no quasi-triangle constants.
+* **9.** Completeness for all `0 < p` (`exists_tendsto_eLpNorm_of_cauchy`): Chebyshev and Borel-Cantelli give an a.e. convergent subsequence, then Fatou.
+* **10.** SIMPLIFICATION: no induction with Fubini. `eLpNorm_dilate_le` with `μ_i` the Dirac mass at `z_i` (at `0` outside `P.vars`), `ν_i = m_α`, `q = p`, `K_i = (1-|z_i|²)^{-α/p}`; `infinitePi` of Dirac masses is the Dirac mass.
+* **11.** SIMPLIFICATION: the convergence `P_k(z) → ∑ a_κ z^κ` is the bound of the series applied to `F - P_k`, whose coefficients are `a - P_k`; no second Fatou.
+  Fatou over the indices is replaced by finite sets of indices (finding P3).
+* **13.** The upper bound uses Minkowski's inequality on the support of `P_k` (`ENNReal.Lp_add_le`). In the construction the sets `s_k` need not be increasing.
