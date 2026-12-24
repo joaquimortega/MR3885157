@@ -28,7 +28,7 @@ In Lean this is proved for every `α > 1` (the paper has `α ≥ (1+√17)/4`), 
 | **Theorem 13**: the multiplicative Hilbert matrix is bounded and not compact | `symbolPairing_hilbertSymbol`, `hankelNorm_hilbertSymbol_lt_top`, `hilbertSymbol_not_compact` |
 | **Lemma 14**, **Theorem 15**: `C_d ≥ (9/8)^{d/2}`, no weak factorization of `A¹(𝔻^∞)` | `hankelNorm_eq_iSup_weakNorm`, `forall_functionalNorm_lt_top_iff`, `le_weakFactConst`, `weakFactConst_nat`, `exists_weakNorm_eq_top`, `factorization_not_norm_preserving` |
 | **Theorem 16**, **Theorem 17** | `theorem16`; `functionalNorm_sq_le_hilbertSchmidtSq`, `hilbertSchmidtSq_two_le_one`, `exists_hilbertSchmidt_two_not_one` |
-| **Lemmas 18, 19**, **Theorem 20** | see `ContractiveBergman/Diagonal.lean` |
+| **Lemmas 18, 19**, **Theorem 20** | `polyNorm_diagonal_le`, `IsPowerSeries.exists_extend`, `symbolPairing_extendCoeff`; `singularNumber_extendCoeff`; `hankelNorm_extendCoeff`, `schattenPow_extendCoeff` |
 | **Lemma 21**, **Theorem 22**, **Lemma 23**, **Theorem 24** | `lemma21`, `isHardyCarleson_diagonalMeasure`, `not_isHardyCarleson_diagonalMeasure`, `lemma23`, `isHardyCarleson_segmentMeasure`, `not_isLebesgueCarleson_segmentMeasure` |
 
 No result of the literature is assumed. The results that the paper quotes and uses are proved: the embeddings of Olsen and Olsen–Saksman, the case of Beckner's theorem needed in Theorem 6, the integral representations. Not formalized, because the paper only mentions them: the weak factorization in finitely many variables, the asymptotic formula (26), and the equality of the Hilbert–Schmidt norm with the Schatten norm for `p = 2`.
@@ -44,3 +44,33 @@ The numbered results are correct, except for a missing condition in Lemma 9. [`N
 - **Theorem 12** (3.2): the factor `|μ(n)|` is not needed.
 
 A corrected version of the paper is [`fixed/contractive_bergman_fixed.pdf`](fixed/contractive_bergman_fixed.pdf).
+
+## Status
+
+**No `sorry`, no hypothesis from the literature.** The main theorems depend only on `propext`, `Classical.choice` and `Quot.sound`. @N@ theorems are accepted by [comparator](https://github.com/leanprover/comparator) against the self-contained file
+[`ContractiveBergmanChallenge.lean`](ContractiveBergmanChallenge.lean) (see [`comparator/README.md`](comparator/README.md)). The library `ContractiveBergman` (@L@ lines, @F@ files) builds without warnings with the Mathlib standard linter set; see [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
+
+The folder [`Monotonicity/`](Monotonicity/README.md) is a copy of a part of another formalization, [`joaquimortega/MR4929479`](https://github.com/joaquimortega/MR4929479): the comparison theorem used for Theorem 1, and the isoperimetric inequality of the hyperbolic plane.
+
+## Building
+
+Lean `v4.37.0-rc2`, Mathlib `a7bad5ae`, [Tau Ceti](https://github.com/TauCetiProject/TauCeti) `b1f62893` (Poisson integrals in balls, divergence theorem, the upper half-plane as a Riemannian manifold, Sard's theorem, Minkowski's integral inequality), and the library `AnalysisToolkit` `v0.3.0` ([`joaquimortega/AnalysisToolkit`](https://github.com/joaquimortega/AnalysisToolkit), which fixes the versions of the other two).
+
+```sh
+lake exe cache get
+lake build ContractiveBergman
+```
+
+## Repository
+
+| Path | Content |
+|---|---|
+| `ContractiveBergman/` | the formalization: `Defs.lean`; Section 2: `OneVar`, `Inclusion`, `Carlen`, `Variational`, `Sphere`, `SphereRemark`; Section 3: `Tensor`, `Polydisc`, `MultiCoeff`, `DivisorFun`, `Dirichlet`; Section 4: `HilbertForm`, `WeakProduct`, `HilbertSchmidt`, `Diagonal`; Section 5: `Carleson` |
+| `Monotonicity/` | files of `MR4929479` |
+| `ContractiveBergmanChallenge.lean`, `ContractiveBergmanSolution.lean`, `comparator/` | self-contained statements of the main results and the comparator check |
+| `blueprint/` | one detailed proof document per module, guides, quality pass |
+| `reviews/` | independent reviews of the statements and proofs before the implementation |
+| `NOTEBOOK.md` | errors, gaps, choices and simplifications |
+| `fixed/` | the corrected paper (the TeX and the version with changes in red are kept locally) |
+
+Made with Claude Code: design by Claude Opus 5.6, independent reviews by agents, implementation by Claude Sonnet 5.6. License: Apache-2.0.
