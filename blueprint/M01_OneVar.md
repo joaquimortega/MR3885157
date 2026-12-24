@@ -36,3 +36,11 @@ Sharpness: `f(z) = (1-|w|²)^{α/p}(1 - w̄z)^{-2α/p}`: `|f(w)| = (1-|w|²)^{-�
 replacing the exponent `2α/p` by a fixed function: simpler to use the Poisson kernel, Tau Ceti `circleAverage_inv_norm_sub_sq_of_mem_ball`).
 
 **Interface lemmas.** `bergmanNorm_dilate_le`: `0 < r`: from the definition (`sup` over fewer dilations); `r = 0`: `enorm_apply_le_bergmanNorm` at `w = 0`. `bergmanNorm_rpow_eq_lintegral`: (d) and the density, `(α-1)/π(1-|w|²)^{α-2} = (α-1)(1-|w|²)^α/(π(1-|w|²)²)`. `Monotonicity.discMeasure` is `moebiusMeasure` (`rfl`), not `ContractiveBergman.discMeasure`: never `open Monotonicity`.
+
+## Implementation notes
+* SIMPLIFICATION (a). Monotonicity of the circle means is not copied from `MR2312468`: the mean `w ↦ ∫ |f(wζ)|^p dm₁(ζ)` satisfies the sub-mean-value inequality (from `AnalyticOnNhd.norm_rpow_le_circleAverage` and Fubini), is continuous and radial, so the maximum principle gives it in a few lines (`rotMean_monotoneOn`).
+* SIMPLIFICATION (c)-(e). One formula for all `α`: `∫ F dm_α = ∫₀¹ ∫ F(ρ_α(x) ζ) dm₁ dx` with `ρ_α = 1` for `α ≤ 1` (`rad`, `lintegral_bergmanMeasure`). `≥` in (d) is Fatou on `m_α` itself.
+* (g). `∫₀¹ (1 - x^{1/(α-1)})^j dx = 1/c_α(j)` by parts in the variable `x`; no Beta function.
+* SIMPLIFICATION (h), `α = 1`. No limit of norms: for `β > 1`, `‖g‖_{β,p} ≤ ‖g‖_{1,p} ≤ ‖f‖_{1,p}` by `bergmanNorm_antitone`; only the factor `(1-|w|²)^{-β/p}` tends to its value at `β = 1`.
+* Hypotheses `1 ≤ α` of `bergmanNorm_eq_of_continuousOn`, `bergmanNorm_dilate_le`, `bergmanNorm_antitone` are not necessary mathematically (for `α < 1` the definitions give `m₁`); they are used as in the written proof.
+* Public helpers added: `bergmanNorm_congr`, `bergmanNorm_const_mul`, `isDiscNormalized_iff_bergmanNorm_eq_one`, `differentiableOn_of_hasSum`.

@@ -14,3 +14,6 @@ both have norm `1`; so both sides equal `|C|(1-|ξ|²)^{-α/p}`.
 `α > 1`: key lemma. `α = 1`: for `r < 1`, `g = f(r·)` is continuous in the closed disc; for `γ ↓ 1` the key lemma gives `‖g‖_{γq/p,q} ≤ ‖g‖_{γ,p}`; `continuousOn_bergmanNorm` at `γ = 1` (left side at the point `q/p ≥ 1`) gives `‖g‖_{q/p,q} ≤ ‖g‖_{1,p} ≤ ‖f‖_{1,p}`. Take the supremum over `r`.
 
 **Rest.** `carleman`: `(α,β,p,q) = (1,2,1,2)`. `burbea`: `(1,1+n,p,p(1+n))`. `corollary2`: `(k+1,l+1,k+1,l+1)`, `k ≤ l`: `q/β = p/α = 1`. `corollary3`: first part (5); second `(2,n+2,2/(1+n/2),2)`: `q/β = 2/(n+2) = p/α`. `one_lt_alphaZero`: `√17 > 3`.
+
+## Implementation notes
+The written proof is followed. The key lemma with its case of equality, for a function of norm `1`, is `key_normalized`; equality is used only for `α < β`.
