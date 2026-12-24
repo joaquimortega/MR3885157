@@ -23,3 +23,30 @@ The names in parentheses are those of the Lean declarations.
 14. **Page 705, proof of Theorem 24.** The definition of an `L²`-Carleson measure is for trigonometric polynomials, and the kernels `f_d` are not polynomials. They are uniform limits of them, so the argument is right. In Lean we use partial sums.
 15. **Page 701, the kernel of the extension operator `ℰ`.** `K_ξ(z)` is defined for `z ∈ 𝔻^∞ ∩ ℓ²`, a set of measure zero for `𝐦`, so the printed integral has no meaning. It has one for `ξ` with finitely many nonzero coordinates (`integral_extensionKernel`), or if the product is taken as a limit in `L²(𝐦)`.
 16. **Page 685, (9), proof of Lemma 4.** `u` is not of class `C²` at the zeros of `f` (for small `p` it is not even differentiable), and the integration by parts does not mention them. The boundary terms on a small circle of radius `ρ` around a zero of order `k` are `O(ρ^{2kp})`, so (9) is right. In Lean `|f|²` is replaced by `|f|²+ε`.
+
+## 2. What is proved in another way, and why
+
+1. **Theorem 1** (`bergmanNorm_add_one_le`, `bergmanNorm_add_one_eq_iff`, `bergmanNorm_le_bergmanNorm`). The proof of the paper has the gap of item 1.4, and uses the uniqueness theorem of Mancini and Sandeep, which needs `α > α₀`. We use the comparison theorem for functions with `Δ log u ≥ -c` of Kulikov, Nicola, Ortega-Cerdà and Tilli, whose formalization is copied in the folder `Monotonicity/`. It gives every `α > 1`, the cases of equality, and the answer to the Question.
+2. **Lemma 5** (`lemma5`). The paper takes a minimizing sequence and proves the regularity of its limit. We prove that `(1-|w|²)^{α/2}`, times a constant, is a minimizer (`sobolev_inequality`), so its regularity is clear. The reduction to radial functions is the one of the paper, repaired: the isoperimetric inequality of the hyperbolic plane and the coarea formula show that the decreasing rearrangement does not increase the Dirichlet integral.
+   The radial inequality follows, by a comparison of two weights on `(0,1)`, from the sharp radial Sobolev inequality (Bliss) in the real dimension `2α+2`, which is proved with one-dimensional transport. With Lemma 4 this is a second proof of the inequality of Theorem 1 for functions that are analytic in the closed disc, for every `α > 1`, in the line of the paper.
+3. **Lemma 4** (`integral_hypGradNorm_sq`): with `|f|²+ε` instead of `|f|²`, because of the zeros of `f` (item 1.16).
+4. **Theorem 6** (`weissler_iff`). The paper quotes Beckner's theorem on the sphere. We prove what is needed, for functions `log|f|`: if `u` is the harmonic extension of a positive function `G` on the sphere, the entropy of `u(r·)` is at most `r²` times the one of `G`, because `Δ(|∇u|²/u) ≥ 0`; then a duality argument with the symmetry of the Poisson kernel. The necessity of `r ≤ √(p/q)` is proved with `1+εw`.
+5. **Theorem 10** (`theorem10_halfPlane`) **and Theorem 24** (`isHardyCarleson_segmentMeasure`). The embeddings quoted from Olsen, and Olsen and Saksman, are proved with Schur's test on dyadic blocks of `log n`, and Rankin's trick for the sums of divisor functions. The same tools give the boundedness in **Theorem 13**.
+6. **Theorem 13**, the form is not compact (`hilbertSymbol_not_compact`). The paper takes a sequence that tends weakly to zero. We prove more: there is a constant `c > 0` such that the form is at distance at least `c` from every form of finite rank, with a sparse sequence of almost orthogonal functions.
+7. **Theorem 16** (`theorem16`). The estimate (26) is quoted, with an asymptotic formula. We only need an upper bound, which is Rankin's trick.
+8. **Lemma 14** (`forall_functionalNorm_lt_top_iff`): the equivalence is proved with the uniform boundedness principle on the space of polynomials with the norm of `A²`, which is not complete; as in the formalization of MR2993031.
+9. **Theorem 15** (`exists_weakNorm_eq_top`): an explicit function of `A¹(𝔻^∞)` that is not in the weak product.
+10. **Lemma 21** (`lemma21`): `B(x,1/2) - 1/x > 1` for `0 < x < 1`, from the integral, instead of a series for the Beta function.
+11. **Theorem 24**, `μ_∞` is not an `L²`-Carleson measure: finite sums of the series of the Poisson kernels at the points `(p_j^{-1/2-ε})`, which are trigonometric polynomials (item 1.14).
+
+Not proved, because the paper only mentions them: the weak factorization for a finite number of variables, the asymptotic formula (26), Beckner's theorem in general, the uniqueness theorem of Mancini and Sandeep, and `‖H‖²_{S_2} = ∑|H(e_j,e_k)|²`. In (15), `β` is best possible only as a consequence of (6); there is no separate statement.
+
+## 3. Simplifications
+
+1. **Theorem 1** holds for every `α > 1`; `α₀` is not needed.
+2. **Theorem 12** (`theorem12`). The factor `|μ(n)|` is not needed: `∑|a_n|²/d_{4/p}(n) ≤ ‖f‖²_{𝒜^p}` for every `0 < p ≤ 2`, because it is the inclusion of `A^p_2` in `A²_{4/p}` with constant `1` (now known for all the parameters, item 1.6).
+3. **Lemma 7** (`map_sphereMeasure`): both measures are probabilities, so only the density up to a constant must be computed.
+4. **Lemma 19 and Theorem 20 (b)** are proved at once for any number of variables, and without `φ ∈ A²`.
+5. **Theorem 15 and Theorem 17**: the blocks of variables need not be disjoint.
+6. **Estimate (15)** (`enorm_polyFun_le`) follows from the Minkowski argument of Section 3 with Dirac masses in the place of the first measures.
+7. **Entropy** (item 2.4): `x ↦ ∫(u log u)(√x ξ)dσ(ξ)` is convex.
