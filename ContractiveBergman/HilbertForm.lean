@@ -134,9 +134,9 @@ theorem symbolPairing_hilbertSymbol {f : MvPolynomial Nat.Primes ℂ} (hf : f.co
     exact integrable_finsetSum _ fun κ hκ ↦ (hterm κ hκ).1
   · simp only [he]
     rw [integral_finsetSum _ fun κ hκ ↦ (hterm κ hκ).1,
-      symbolPairing_eq_sum 2 hilbertSymbol f Finset.Subset.rfl]
+      symbolPairing]
     refine Finset.sum_congr rfl fun κ hκ ↦ ?_
-    rw [(hterm κ hκ).2, hilbertSymbol_div]
+    rw [(hterm κ hκ).2, mul_div_assoc, hilbertSymbol_div]
 
 /-- **Theorem 13**: the formula for the symbol. -/
 theorem integral_zeta_sq {s : ℂ} (hs : 1 / 2 < s.re) :

@@ -6,9 +6,11 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
-public import ContractiveBergman.Defs
+public import ContractiveBergman.Sphere.Projection
 public import ContractiveBergman.TraceGradient
 public import TauCeti.MeasureTheory.Integral.DivergenceTheorem.Ball
+public import TauCeti.Analysis.InnerProductSpace.Laplacian.Trace
+public import TauCeti.Analysis.Calculus.Gradient
 public import TauCeti.MeasureTheory.Constructions.HaarToSphere
 public import TauCeti.Analysis.PDE.PoissonIntegral.Ball
 public import TauCeti.Analysis.InnerProductSpace.Harmonic.Analytic
@@ -16,8 +18,12 @@ public import TauCeti.Analysis.InnerProductSpace.Harmonic.Analytic
 /-!
 # An entropy inequality for Poisson extensions
 
-`Ent(P_r G) ≤ r² Ent(G)` for positive continuous data `G` on the unit sphere of `ℝ^(k+1)`; it
-replaces Beckner's theorem in the proof of Theorem 6.
+`Ent(P_r G) ≤ r² Ent(G)` for positive continuous data `G` on the unit sphere of `ℝ^(k+1)`, in the
+form `sphereMean_mul_log_le`; it replaces Beckner's theorem in the proof of Theorem 6 of Bayart,
+Brevig, Haimi, Ortega-Cerdà and Perfekt, Trans. Amer. Math. Soc. 371 (2019). The proof
+differentiates the spherical mean (`hasDerivAt_sphereMean`) and uses that `|∇U|² / U` is
+subharmonic for positive harmonic `U` (`laplacian_sq_fderiv_div_nonneg`).
+See `blueprint/M04_Sphere.md`.
 -/
 
 @[expose] public section
@@ -31,14 +37,7 @@ namespace SphereAux
 
 variable {k : ℕ}
 
-/-- The sphere measure is a probability measure. -/
-instance isProbabilityMeasure_sphereMeasure (k : ℕ) : IsProbabilityMeasure (sphereMeasure k) := by
-  have : NeZero (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere :=
-    ⟨Measure.toSphere_ne_zero _⟩
-  refine ⟨?_⟩
-  rw [sphereMeasure, smul_apply, smul_eq_mul,
-    ENNReal.inv_mul_cancel (Measure.measure_univ_ne_zero.2 this.out) (measure_ne_top _ _)]
-
+/-- The integral for the normalized surface measure. -/
 theorem integral_sphereMeasure (g : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1 → ℝ) :
     ∫ ξ, g ξ ∂sphereMeasure k =
       ((volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere.real univ)⁻¹ *
@@ -51,15 +50,25 @@ theorem integrable_of_continuous {μ : Measure (sphere (0 : EuclideanSpace ℝ (
     (hg : Continuous g) : Integrable g μ :=
   hg.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace g)
 
+/-- A positive continuous function on the sphere has positive integral. -/
+theorem integral_sphereMeasure_pos {g : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1 → ℝ}
+    (hg : Continuous g) (h0 : ∀ ξ, 0 < g ξ) : 0 < ∫ ξ, g ξ ∂sphereMeasure k := by
+  refine (integral_pos_iff_support_of_nonneg (fun ξ ↦ (h0 ξ).le)
+    (integrable_of_continuous hg)).2 ?_
+  rw [show Function.support g = univ from eq_univ_of_forall fun ξ ↦ (h0 ξ).ne', measure_univ]
+  exact one_pos
+
 /-- The spherical mean `M[v](ρ) = ∫ v(ρξ) dσ(ξ)`. -/
 noncomputable def sphereMean (v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ) (ρ : ℝ) : ℝ :=
   ∫ ξ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, v (ρ • ξ.val) ∂sphereMeasure k
 
+/-- The point `ρξ` of the sphere of radius `ρ` lies in the closed ball. -/
 theorem smul_mem_closedBall {ρ : ℝ} (hρ : 0 ≤ ρ) (ξ : sphere (0 : EuclideanSpace ℝ
     (Fin (k + 1))) 1) : ρ • ξ.val ∈ closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ := by
   rw [mem_closedBall_zero_iff, norm_smul, norm_eq_of_mem_sphere ξ, mul_one,
     Real.norm_of_nonneg hρ]
 
+/-- The spherical mean of a continuous function is continuous in the radius. -/
 theorem continuousOn_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ} {R : ℝ}
     (hv : ContinuousOn v (closedBall 0 R)) : ContinuousOn (sphereMean v) (Icc 0 R) := by
   have h := hv.integral_toSphere_smul (μ := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))))
@@ -68,18 +77,15 @@ theorem continuousOn_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ} {
     fun r _ ↦ ?_
   rw [sphereMean, integral_sphereMeasure, Pi.smul_apply, smul_eq_mul]
 
+/-- The spherical mean of radius `0` is the value at the centre. -/
 theorem sphereMean_zero (v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ) : sphereMean v 0 = v 0 := by
   simp [sphereMean]
 
-/-- The derivative of the spherical mean of a `C²` function. -/
-theorem hasDerivAt_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
+/-- Differentiation of the spherical mean under the integral sign. -/
+private lemma hasDerivAt_sphereMean_integral_fderiv {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
     (hv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x)
     {ρ : ℝ} (hρ : ρ ∈ Ioo (0 : ℝ) 1) :
-    HasDerivAt (sphereMean v)
-      (ρ * ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t)) ρ := by
-  set ν := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere with hν
-  set S := ν.real univ with hS
-  have hS0 : S ≠ 0 := (Measure.toSphere_real_univ_pos _).ne'
+    HasDerivAt (sphereMean v) (∫ ξ, fderiv ℝ v (ρ • ξ.val) ξ.val ∂sphereMeasure k) ρ := by
   obtain ⟨b, hρb, hb1⟩ := exists_between hρ.2
   have hsub : closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) b ⊆ ball 0 1 :=
     closedBall_subset_ball hb1
@@ -101,87 +107,104 @@ theorem hasDerivAt_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
       closedBall_subset_closedBall hρb.le (smul_mem_closedBall hρ.1.le ξ)
   -- differentiation under the integral sign
   have hmem : Ioo (0 : ℝ) b ∈ 𝓝 ρ := Ioo_mem_nhds hρ.1 hρb
-  have hD : HasDerivAt (sphereMean v) (∫ ξ, fderiv ℝ v (ρ • ξ.val) ξ.val ∂sphereMeasure k) ρ := by
-    refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
-      (F := fun r (ξ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1) ↦ v (r • ξ.val))
-      (F' := fun r ξ ↦ fderiv ℝ v (r • ξ.val) ξ.val) (bound := fun _ ↦ C) hmem ?_
-      (integrable_of_continuous (hcont ρ ⟨hρ.1, hρb⟩)) hcd.aestronglyMeasurable ?_
-      (integrable_const C) ?_).2
-    · filter_upwards [hmem] with r hr using (hcont r hr).aestronglyMeasurable
-    · refine ae_of_all _ fun ξ r hr ↦ ?_
-      refine (ContinuousLinearMap.le_opNorm _ _).trans ?_
-      rw [norm_eq_of_mem_sphere ξ, mul_one]
-      exact hC _ (closedBall_subset_closedBall hr.2.le (smul_mem_closedBall hr.1.le ξ))
-    · refine ae_of_all _ fun ξ r hr ↦ ?_
-      have h1 := (hv _ (hsub (closedBall_subset_closedBall hr.2.le
-        (smul_mem_closedBall hr.1.le ξ)))).differentiableAt two_ne_zero
-      have h2 : HasDerivAt (fun s : ℝ ↦ s • ξ.val) ξ.val r := by
-        simpa using (hasDerivAt_id r).smul_const ξ.val
-      exact h1.hasFDerivAt.comp_hasDerivAt r h2
-  refine hD.congr_deriv ?_
-  -- the divergence theorem
-  have hρ1 : closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ ⊆ ball 0 1 :=
-    closedBall_subset_ball hρ.2
+  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F := fun r (ξ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1) ↦ v (r • ξ.val))
+    (F' := fun r ξ ↦ fderiv ℝ v (r • ξ.val) ξ.val) (bound := fun _ ↦ C) hmem ?_
+    (integrable_of_continuous (hcont ρ ⟨hρ.1, hρb⟩)) hcd.aestronglyMeasurable ?_
+    (integrable_const C) ?_).2
+  · filter_upwards [hmem] with r hr using (hcont r hr).aestronglyMeasurable
+  · refine ae_of_all _ fun ξ r hr ↦ ?_
+    refine (ContinuousLinearMap.le_opNorm _ _).trans ?_
+    rw [norm_eq_of_mem_sphere ξ, mul_one]
+    exact hC _ (closedBall_subset_closedBall hr.2.le (smul_mem_closedBall hr.1.le ξ))
+  · refine ae_of_all _ fun ξ r hr ↦ ?_
+    have h1 := (hv _ (hsub (closedBall_subset_closedBall hr.2.le
+      (smul_mem_closedBall hr.1.le ξ)))).differentiableAt two_ne_zero
+    have h2 : HasDerivAt (fun s : ℝ ↦ s • ξ.val) ξ.val r := by
+      simpa using (hasDerivAt_id r).smul_const ξ.val
+    exact h1.hasFDerivAt.comp_hasDerivAt r h2
+
+/-- The divergence theorem for the gradient: the flux of `∇v` through the sphere of radius `ρ` is
+the integral of `Δv` in the ball. -/
+private lemma integral_fderiv_toSphere_eq {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
+    (hv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x)
+    {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) :
+    ρ ^ k * ∫ θ, fderiv ℝ v (ρ • θ.val) θ.val
+        ∂(volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere =
+      ∫ x in ball (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ, Laplacian.laplacian v x := by
+  have hsub : closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ ⊆ ball 0 1 :=
+    closedBall_subset_ball hρ1
   have hdiv := TauCeti.setIntegral_ball_trace_fderiv
-    (μ := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1))))) 0 hρ.1.le (V := ∇ v)
-    fun x hx ↦ contDiffAt_gradient (hv x (hρ1 hx))
-  have hL : ∫ x in ball (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ,
-      LinearMap.trace ℝ (EuclideanSpace ℝ (Fin (k + 1)))
-        (fderiv ℝ (∇ v) x : EuclideanSpace ℝ (Fin (k + 1)) →ₗ[ℝ] EuclideanSpace ℝ (Fin (k + 1))) =
-      ∫ x in ball (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ, Laplacian.laplacian v x :=
-    setIntegral_congr_fun measurableSet_ball fun x hx ↦
-      trace_fderiv_gradient (hv x (hρ1 (ball_subset_closedBall hx)))
+    (μ := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1))))) 0 hρ0 (V := ∇ v)
+    fun x hx ↦ (hv x (hsub hx)).gradient_right (m := 1) (by norm_num)
+  simp only [← TauCeti.laplacian_eq_trace_fderiv_gradient, zero_add, inner_gradient_left,
+    finrank_euclideanSpace_fin, add_tsub_cancel_right] at hdiv
+  exact hdiv.symm
+
+/-- The integral of the Laplacian in a ball in polar coordinates. -/
+private lemma setIntegral_ball_laplacian_eq {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
+    (hv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x)
+    {ρ : ℝ} (hρ : ρ ∈ Ioo (0 : ℝ) 1) :
+    ∫ x in ball (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ, Laplacian.laplacian v x =
+      ρ ^ (k + 1) * (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere.real univ *
+        ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t) := by
+  set ν := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere with hν
+  set S := ν.real univ with hS
+  have hS0 : S ≠ 0 := (Measure.toSphere_real_univ_pos _).ne'
+  have hsub : closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) ρ ⊆ ball 0 1 :=
+    closedBall_subset_ball hρ.2
   have hlc : ContinuousOn (Laplacian.laplacian v) (closedBall 0 ρ) := by
     have : Laplacian.laplacian v = fun x ↦ ∑ i, fderiv ℝ (fderiv ℝ v) x
         (stdOrthonormalBasis ℝ (EuclideanSpace ℝ (Fin (k + 1))) i)
         (stdOrthonormalBasis ℝ (EuclideanSpace ℝ (Fin (k + 1))) i) :=
-      funext (laplacian_eq_sum_fderiv_fderiv _ v)
+      funext (TauCeti.laplacian_eq_sum_fderiv_fderiv_orthonormalBasis _ v)
     rw [this]
     refine continuousOn_finsetSum _ fun i _ x hx ↦ ContinuousAt.continuousWithinAt ?_
-    have h := (((hv x (hρ1 hx)).fderiv_right (m := 1) (by norm_num)).fderiv_right (m := 0)
+    have h := (((hv x (hsub hx)).fderiv_right (m := 1) (by norm_num)).fderiv_right (m := 0)
       (by norm_num)).continuousAt
     exact (h.clm_apply continuousAt_const).clm_apply continuousAt_const
   have hint : IntegrableOn (Laplacian.laplacian v) (ball 0 ρ) :=
     (hlc.integrableOn_compact (isCompact_closedBall _ _)).mono_set ball_subset_closedBall
-  have hpolar := TauCeti.setIntegral_ball_zero_eq_integral_Ioo
-    (μ := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1))))) hint
-  have hR : ∫ θ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
-      ⟪(∇ v) (0 + ρ • (θ : EuclideanSpace ℝ (Fin (k + 1)))), (θ : EuclideanSpace ℝ (Fin (k + 1)))⟫
-        ∂ν = ∫ θ, fderiv ℝ v (ρ • θ.val) θ.val ∂ν := by
-    refine integral_congr_ae (ae_of_all _ fun θ ↦ ?_)
-    simp only [zero_add, inner_gradient_eq_fderiv]
-  rw [hL, hpolar, ← hν, hR] at hdiv
-  simp only [finrank_euclideanSpace_fin, add_tsub_cancel_right, smul_eq_mul] at hdiv
+  rw [TauCeti.setIntegral_ball_zero_eq_integral_Ioo
+    (μ := (volume : Measure (EuclideanSpace ℝ (Fin (k + 1))))) hint]
   -- substitute `s = ρ t`
-  have hsubst : ∫ s in Ioo 0 ρ, s ^ k * ∫ θ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
-        Laplacian.laplacian v (s • θ.val) ∂ν =
-      ρ ^ (k + 1) * S * ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t) := by
-    set g : ℝ → ℝ := fun s ↦ s ^ k * sphereMean (Laplacian.laplacian v) s with hg
-    have h1 : ∀ s, s ^ k * ∫ θ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
-        Laplacian.laplacian v (s • θ.val) ∂ν = S * g s := fun s ↦ by
-      simp only [hg, sphereMean, integral_sphereMeasure, ← hν, ← hS]
-      field_simp
-    have h2 : ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t) =
-        (ρ ^ k)⁻¹ * ∫ t in (0 : ℝ)..1, g (ρ * t) := by
-      rw [← intervalIntegral.integral_const_mul]
-      refine intervalIntegral.integral_congr fun t _ ↦ ?_
-      simp only [hg, mul_pow]
-      rw [mul_assoc, inv_mul_cancel_left₀ (pow_ne_zero _ hρ.1.ne')]
-    rw [h2, intervalIntegral.integral_comp_mul_left _ hρ.1.ne', mul_zero, mul_one,
-      setIntegral_congr_fun measurableSet_Ioo fun s _ ↦ h1 s, integral_const_mul,
-      ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hρ.1.le, smul_eq_mul,
-      pow_succ]
-    have := pow_ne_zero k hρ.1.ne'
-    have := hρ.1.ne'
+  set g : ℝ → ℝ := fun s ↦ s ^ k * sphereMean (Laplacian.laplacian v) s with hg
+  have h1 : ∀ s, s ^ k * ∫ θ : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
+      Laplacian.laplacian v (s • θ.val) ∂ν = S * g s := fun s ↦ by
+    simp only [hg, sphereMean, integral_sphereMeasure, ← hν, ← hS]
     field_simp
-  rw [hsubst] at hdiv
-  rw [integral_sphereMeasure, ← hν, ← hS]
-  have h3 := pow_ne_zero k hρ.1.ne'
-  refine mul_left_cancel₀ (mul_ne_zero hS0 h3) ?_
-  rw [mul_comm S, mul_assoc, mul_inv_cancel_left₀ hS0, ← hdiv]
+  have h2 : ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t) =
+      (ρ ^ k)⁻¹ * ∫ t in (0 : ℝ)..1, g (ρ * t) := by
+    rw [← intervalIntegral.integral_const_mul]
+    refine intervalIntegral.integral_congr fun t _ ↦ ?_
+    simp only [hg, mul_pow]
+    rw [mul_assoc, inv_mul_cancel_left₀ (pow_ne_zero _ hρ.1.ne')]
+  simp only [finrank_euclideanSpace_fin, add_tsub_cancel_right, smul_eq_mul, ← hν]
+  rw [h2, intervalIntegral.integral_comp_mul_left _ hρ.1.ne', mul_zero, mul_one,
+    setIntegral_congr_fun measurableSet_Ioo fun s _ ↦ h1 s, integral_const_mul,
+    ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hρ.1.le, smul_eq_mul,
+    pow_succ]
+  have := pow_ne_zero k hρ.1.ne'
+  have := hρ.1.ne'
+  field_simp
+
+/-- The derivative of the spherical mean of a `C²` function. -/
+theorem hasDerivAt_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
+    (hv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x)
+    {ρ : ℝ} (hρ : ρ ∈ Ioo (0 : ℝ) 1) :
+    HasDerivAt (sphereMean v)
+      (ρ * ∫ t in (0 : ℝ)..1, t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t)) ρ := by
+  refine (hasDerivAt_sphereMean_integral_fderiv hv hρ).congr_deriv ?_
+  have hS0 := (Measure.toSphere_real_univ_pos
+    (volume : Measure (EuclideanSpace ℝ (Fin (k + 1))))).ne'
+  have h := integral_fderiv_toSphere_eq hv hρ.1.le hρ.2
+  rw [setIntegral_ball_laplacian_eq hv hρ] at h
+  rw [integral_sphereMeasure]
+  refine mul_left_cancel₀ (mul_ne_zero hS0 (pow_ne_zero k hρ.1.ne')) ?_
+  rw [mul_comm _ (ρ ^ k), mul_assoc, mul_inv_cancel_left₀ hS0, h]
   ring
 
-/-- The spherical mean of a subharmonic `C⁴` function increases. -/
+/-- The spherical mean of a subharmonic `C²` function increases. -/
 theorem monotoneOn_sphereMean {v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
     (hv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x)
     (hΔ : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, 0 ≤ Laplacian.laplacian v x) :
@@ -251,7 +274,7 @@ theorem laplacian_fderiv_apply_eq_zero (hu : AnalyticAt ℝ u x)
   have hΔ' : fderiv ℝ (fun y ↦ ∑ i, fderiv ℝ (fderiv ℝ u) y (b i) (b i)) x = 0 := by
     have : (fun y ↦ ∑ i, fderiv ℝ (fderiv ℝ u) y (b i) (b i)) =ᶠ[𝓝 x] fun _ ↦ (0 : ℝ) := by
       filter_upwards [hΔ] with y hy
-      rw [← laplacian_eq_sum_fderiv_fderiv b]
+      rw [← TauCeti.laplacian_eq_sum_fderiv_fderiv_orthonormalBasis b]
       exact hy
     rw [this.fderiv_eq]
     simp
@@ -259,7 +282,7 @@ theorem laplacian_fderiv_apply_eq_zero (hu : AnalyticAt ℝ u x)
     hap (b i) (b i)
   rw [hsum.fderiv] at hΔ'
   have h := DFunLike.congr_fun hΔ' e
-  rw [laplacian_eq_sum_fderiv_fderiv b]
+  rw [TauCeti.laplacian_eq_sum_fderiv_fderiv_orthonormalBasis b]
   simp only [_root_.sum_apply, ContinuousLinearMap.comp_apply, ContinuousLinearMap.apply_apply,
     _root_.zero_apply] at h
   rw [← h]
@@ -267,6 +290,67 @@ theorem laplacian_fderiv_apply_eq_zero (hu : AnalyticAt ℝ u x)
   rw [hDD.fderiv]
   change T (b i) (b i) e = T e (b i) (b i)
   rw [h23 (b i) (b i) e, h12 (b i) e]
+
+/-- For harmonic `u`, `Δ (∑ᵢ (∂ᵢu)²) = 2 ∑ᵢⱼ (∂ⱼ∂ᵢu)²`. -/
+private lemma laplacian_sum_sq_fderiv (hu : AnalyticAt ℝ u x)
+    (hΔ : Laplacian.laplacian u =ᶠ[𝓝 x] 0) {ι : Type*} [Fintype ι]
+    (b : OrthonormalBasis ι ℝ E) :
+    Laplacian.laplacian (fun y ↦ ∑ i, fderiv ℝ u y (b i) ^ 2) x =
+      ∑ i, ∑ j, 2 * fderiv ℝ (fun y ↦ fderiv ℝ u y (b i)) x (b j) ^ 2 := by
+  have hD2 : ∀ i, ContDiffAt ℝ 2 (fun y ↦ fderiv ℝ u y (b i)) x := fun i ↦
+    (((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp hu.fderiv).contDiffAt
+  rw [TauCeti.laplacian_fun_sum (s := Finset.univ)
+    (f := fun i y ↦ fderiv ℝ u y (b i) ^ 2) fun i _ ↦ (hD2 i).pow 2]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  have h := laplacian_comp_real (g := fun t : ℝ ↦ t ^ 2) (v := fun y ↦ fderiv ℝ u y (b i))
+    (x := x) (contDiffAt_id.pow 2) (hD2 i)
+  have hg : deriv (fun t : ℝ ↦ t ^ 2) = fun t ↦ 2 * t := by
+    funext t
+    simp
+  rw [hg, deriv_const_mul_field, deriv_id'', mul_one] at h
+  rw [h, laplacian_fderiv_apply_eq_zero hu hΔ (b i), mul_zero, add_zero, b.norm_dual,
+    Finset.mul_sum]
+
+/-- For positive harmonic `u`, `Δ (1 / u) = 2 |∇u|² / u³`. -/
+private lemma laplacian_inv_of_harmonic (hu : AnalyticAt ℝ u x) (hpos : 0 < u x)
+    (hΔ : Laplacian.laplacian u =ᶠ[𝓝 x] 0) {ι : Type*} [Fintype ι]
+    (b : OrthonormalBasis ι ℝ E) :
+    Laplacian.laplacian (fun y ↦ (u y)⁻¹) x =
+      2 * (u x ^ 3)⁻¹ * ∑ i, fderiv ℝ u x (b i) ^ 2 := by
+  have h := laplacian_comp_real (g := fun t : ℝ ↦ t⁻¹) (v := u) (x := x)
+    (contDiffAt_inv ℝ hpos.ne') hu.contDiffAt
+  have hg : deriv (deriv fun t : ℝ ↦ t⁻¹) (u x) = 2 * (u x ^ 3)⁻¹ := by
+    have := iter_deriv_inv 2 (u x)
+    simp only [Function.iterate_succ, Function.iterate_zero, Function.comp_apply, id_eq] at this
+    rw [this]
+    norm_num [zpow_neg]
+  rw [hg, hΔ.eq_of_nhds, Pi.zero_apply, mul_zero, add_zero, b.norm_dual] at h
+  exact h
+
+/-- The algebraic identity behind `Δ (|∇u|² / u) ≥ 0`: with `a = ∇u`, `M = D²u`, `c = u`, the
+expansion of the Laplacian is a sum of squares. -/
+private lemma bochner_sum_eq {ι : Type*} [Fintype ι] (a : ι → ℝ) (M : ι → ι → ℝ) {c : ℝ}
+    (hc : c ≠ 0) :
+    (∑ i, a i ^ 2) * (2 * (c ^ 3)⁻¹ * ∑ i, a i ^ 2) + c⁻¹ * (∑ i, ∑ j, 2 * M i j ^ 2) +
+        2 * ∑ j, (∑ i, 2 * a i * M i j) * (-(c ^ 2)⁻¹ * a j) =
+      2 * c⁻¹ * ∑ i, ∑ j, (M i j - a i * a j / c) ^ 2 := by
+  have h1 : ∀ i j, (M i j - a i * a j / c) ^ 2 =
+      M i j ^ 2 - 2 * c⁻¹ * (a i * M i j * a j) + (c ^ 2)⁻¹ * (a i ^ 2 * a j ^ 2) := fun i j ↦ by
+    field_simp
+    ring
+  have h2 : ∑ j, (∑ i, 2 * a i * M i j) * (-(c ^ 2)⁻¹ * a j) =
+      -(2 * (c ^ 2)⁻¹) * ∑ i, ∑ j, a i * M i j * a j := by
+    rw [Finset.sum_comm, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
+    rw [Finset.sum_mul, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    ring
+  have h3 : ∑ i, ∑ j, 2 * M i j ^ 2 = 2 * ∑ i, ∑ j, M i j ^ 2 := by
+    simp only [Finset.mul_sum]
+  rw [h2, h3]
+  simp only [h1, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
+  rw [← Finset.sum_mul]
+  ring
 
 /-- `Δ (|∇u|² / u) ≥ 0` if `u` is positive and harmonic. -/
 theorem laplacian_sq_fderiv_div_nonneg (hu : AnalyticAt ℝ u x) (hpos : 0 < u x)
@@ -276,17 +360,13 @@ theorem laplacian_sq_fderiv_div_nonneg (hu : AnalyticAt ℝ u x) (hpos : 0 < u x
   set D : Fin (Module.finrank ℝ E) → E → ℝ := fun i y ↦ fderiv ℝ u y (b i)
   have hDa : ∀ i, AnalyticAt ℝ (D i) x := fun i ↦
     ((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp hu.fderiv
-  have hD2 : ∀ i, ContDiffAt ℝ 2 (D i) x := fun i ↦ (hDa i).contDiffAt
-  have hu2 : ContDiffAt ℝ 2 u x := hu.contDiffAt
   have hA : (fun y ↦ ‖fderiv ℝ u y‖ ^ 2 * (u y)⁻¹) = fun y ↦ (∑ i, D i y ^ 2) * (u y)⁻¹ := by
     funext y
-    rw [← sum_sq_apply_orthonormalBasis b]
-  have hsq : ∀ i, ContDiffAt ℝ 2 (fun y ↦ D i y ^ 2) x := fun i ↦ (hD2 i).pow 2
+    rw [b.norm_dual]
   have hAc : ContDiffAt ℝ 2 (fun y ↦ ∑ i, D i y ^ 2) x :=
-    ContDiffAt.sum fun i _ ↦ hsq i
-  have hinv : ContDiffAt ℝ 2 (fun y ↦ (u y)⁻¹) x := hu2.inv hpos.ne'
-  have hu0 : Laplacian.laplacian u x = 0 := hΔ.eq_of_nhds
-  -- the derivative of `∑ Dᵢ²`
+    ContDiffAt.sum fun i _ ↦ (hDa i).contDiffAt.pow 2
+  have hinv : ContDiffAt ℝ 2 (fun y ↦ (u y)⁻¹) x := hu.contDiffAt.inv hpos.ne'
+  -- the derivatives of `∑ Dᵢ²` and of `1 / u`
   have hdA : ∀ j, fderiv ℝ (fun y ↦ ∑ i, D i y ^ 2) x (b j) =
       ∑ i, 2 * D i x * fderiv ℝ (D i) x (b j) := fun j ↦ by
     have h := HasFDerivAt.fun_sum (u := Finset.univ) fun i (_ : i ∈ Finset.univ) ↦
@@ -299,72 +379,10 @@ theorem laplacian_sq_fderiv_div_nonneg (hu : AnalyticAt ℝ u x) (hpos : 0 < u x
     have h' : fderiv ℝ (fun y ↦ (u y)⁻¹) x = -(u x ^ 2)⁻¹ • fderiv ℝ u x := h.fderiv
     rw [h']
     rfl
-  have hΔA : Laplacian.laplacian (fun y ↦ ∑ i, D i y ^ 2) x =
-      ∑ i, ∑ j, 2 * fderiv ℝ (D i) x (b j) ^ 2 := by
-    have h1 : ∀ i, Laplacian.laplacian (fun y ↦ D i y ^ 2) x =
-        ∑ j, 2 * fderiv ℝ (D i) x (b j) ^ 2 := fun i ↦ by
-      have h := laplacian_comp_real (g := fun t : ℝ ↦ t ^ 2) (v := D i) (x := x)
-        (contDiffAt_id.pow 2) (hD2 i)
-      have hg : deriv (fun t : ℝ ↦ t ^ 2) = fun t ↦ 2 * t := by
-        funext t
-        simp
-      rw [hg, deriv_const_mul_field, deriv_id'', mul_one] at h
-      rw [h, laplacian_fderiv_apply_eq_zero hu hΔ (b i), mul_zero, add_zero,
-        ← sum_sq_apply_orthonormalBasis b, Finset.mul_sum]
-    have h3 : Laplacian.laplacian (fun y ↦ ∑ i, D i y ^ 2) x =
-        ∑ i, Laplacian.laplacian (fun y ↦ D i y ^ 2) x := by
-      have hev : fderiv ℝ (fun y ↦ ∑ i, D i y ^ 2) =ᶠ[𝓝 x]
-          fun y ↦ ∑ i, fderiv ℝ (fun z ↦ D i z ^ 2) y := by
-        have hall : ∀ᶠ y in 𝓝 x, ∀ i, DifferentiableAt ℝ (fun z ↦ D i z ^ 2) y :=
-          eventually_all.2 fun i ↦ ((hsq i).eventually (by simp)).mono fun y hy ↦
-            hy.differentiableAt two_ne_zero
-        filter_upwards [hall] with y hy
-        exact fderiv_fun_sum fun i _ ↦ hy i
-      have hsum := HasFDerivAt.fun_sum (u := Finset.univ) fun i (_ : i ∈ Finset.univ) ↦
-        (((hsq i).fderiv_right (m := 1) (by norm_num)).differentiableAt one_ne_zero).hasFDerivAt
-      simp only [laplacian_eq_sum_fderiv_fderiv b]
-      rw [hev.fderiv_eq, hsum.fderiv, Finset.sum_comm]
-      refine Finset.sum_congr rfl fun j _ ↦ ?_
-      simp only [_root_.sum_apply]
-    rw [h3]
-    exact Finset.sum_congr rfl fun i _ ↦ h1 i
-  have hΔi : Laplacian.laplacian (fun y ↦ (u y)⁻¹) x =
-      2 * (u x ^ 3)⁻¹ * ∑ i, D i x ^ 2 := by
-    have h := laplacian_comp_real (g := fun t : ℝ ↦ t⁻¹) (v := u) (x := x)
-      (contDiffAt_inv ℝ hpos.ne') hu2
-    have hg : deriv (deriv fun t : ℝ ↦ t⁻¹) (u x) = 2 * (u x ^ 3)⁻¹ := by
-      have := iter_deriv_inv 2 (u x)
-      simp only [Function.iterate_succ, Function.iterate_zero, Function.comp_apply, id_eq] at this
-      rw [this]
-      norm_num [zpow_neg]
-    rw [hg, hu0, mul_zero, add_zero, ← sum_sq_apply_orthonormalBasis b] at h
-    exact h
-  rw [hA, laplacian_mul_real b hAc hinv, hΔA, hΔi]
+  rw [hA, laplacian_mul_real b hAc hinv, laplacian_sum_sq_fderiv hu hΔ b,
+    laplacian_inv_of_harmonic hu hpos hΔ b]
   simp only [hdA, hdi]
-  have key : (∑ i, D i x ^ 2) * (2 * (u x ^ 3)⁻¹ * ∑ i, D i x ^ 2) +
-        (u x)⁻¹ * (∑ i, ∑ j, 2 * fderiv ℝ (D i) x (b j) ^ 2) +
-        2 * ∑ j, (∑ i, 2 * D i x * fderiv ℝ (D i) x (b j)) * (-(u x ^ 2)⁻¹ * D j x) =
-      2 * (u x)⁻¹ * ∑ i, ∑ j, (fderiv ℝ (D i) x (b j) - D i x * D j x / u x) ^ 2 := by
-    have h1 : ∀ i j, (fderiv ℝ (D i) x (b j) - D i x * D j x / u x) ^ 2 =
-        fderiv ℝ (D i) x (b j) ^ 2 - 2 * (u x)⁻¹ * (D i x * fderiv ℝ (D i) x (b j) * D j x) +
-          (u x ^ 2)⁻¹ * (D i x ^ 2 * D j x ^ 2) := fun i j ↦ by
-      field_simp
-      ring
-    have h2 : ∑ j, (∑ i, 2 * D i x * fderiv ℝ (D i) x (b j)) * (-(u x ^ 2)⁻¹ * D j x) =
-        -(2 * (u x ^ 2)⁻¹) * ∑ i, ∑ j, D i x * fderiv ℝ (D i) x (b j) * D j x := by
-      rw [Finset.sum_comm, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun j _ ↦ ?_
-      rw [Finset.sum_mul, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
-      ring
-    have h4 : ∑ i, ∑ j, 2 * fderiv ℝ (D i) x (b j) ^ 2 =
-        2 * ∑ i, ∑ j, fderiv ℝ (D i) x (b j) ^ 2 := by
-      simp only [Finset.mul_sum]
-    rw [h2, h4]
-    simp only [h1, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
-    rw [← Finset.sum_mul]
-    ring
-  rw [key]
+  rw [bochner_sum_eq (fun i ↦ D i x) (fun i j ↦ fderiv ℝ (D i) x (b j)) hpos.ne']
   exact mul_nonneg (by positivity)
     (Finset.sum_nonneg fun i _ ↦ Finset.sum_nonneg fun j _ ↦ sq_nonneg _)
 
@@ -372,37 +390,36 @@ end Bochner
 
 /-! ### The entropy inequality -/
 
-/-- The entropy inequality `M[U log U](r) - M[U log U](0) ≤ r² (M[U log U](1) - M[U log U](0))`
-for a positive function `U`, harmonic in the ball and continuous in its closure. -/
-theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
-    (hU : HarmonicOnNhd U (ball 0 1)) (hc : ContinuousOn U (closedBall 0 1))
-    (hpos : ∀ x ∈ closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, 0 < U x)
-    {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
-    sphereMean (fun x ↦ U x * Real.log (U x)) r - U 0 * Real.log (U 0) ≤
-      r ^ 2 * (sphereMean (fun x ↦ U x * Real.log (U x)) 1 - U 0 * Real.log (U 0)) := by
-  set v : EuclideanSpace ℝ (Fin (k + 1)) → ℝ := fun x ↦ U x * Real.log (U x)
-  set w : EuclideanSpace ℝ (Fin (k + 1)) → ℝ := fun x ↦ ‖fderiv ℝ U x‖ ^ 2 * (U x)⁻¹ with hw
-  have hv0 : sphereMean v 0 = U 0 * Real.log (U 0) := sphereMean_zero v
-  rw [← hv0]
+/-- `Δ (U log U) = |∇U|² / U` for a positive harmonic function `U`. -/
+private lemma laplacian_mul_log_of_harmonic {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] {U : E → ℝ} {x : E} (hU : HarmonicAt U x)
+    (hp : 0 < U x) :
+    Laplacian.laplacian (fun y ↦ U y * Real.log (U y)) x = ‖fderiv ℝ U x‖ ^ 2 * (U x)⁻¹ := by
+  have hg : ContDiffAt ℝ 2 (fun t : ℝ ↦ t * Real.log t) (U x) :=
+    contDiffAt_id.mul (contDiffAt_id.log hp.ne')
+  have h := laplacian_comp_real (g := fun t : ℝ ↦ t * Real.log t) (v := U) (x := x) hg
+    hU.analyticAt.contDiffAt
+  have h1 : deriv (fun t : ℝ ↦ t * Real.log t) =ᶠ[𝓝 (U x)] fun t ↦ Real.log t + 1 := by
+    filter_upwards [isOpen_ne.mem_nhds hp.ne'] with t ht
+    exact Real.deriv_mul_log ht
+  have h2 : deriv (deriv fun t : ℝ ↦ t * Real.log t) (U x) = (U x)⁻¹ := by
+    rw [h1.deriv_eq, deriv_add_const, Real.deriv_log]
+  rw [h2, hU.2.eq_of_nhds, Pi.zero_apply, mul_zero, add_zero] at h
+  rw [h, mul_comm]
+
+/-- The derivative of the spherical mean of `U log U` is `ρ K(ρ)` with `K` nondecreasing, for a
+positive harmonic function `U`. -/
+private lemma exists_monotone_hasDerivAt_sphereMean_mul_log
+    {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ} (hU : HarmonicOnNhd U (ball 0 1))
+    (hp : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, 0 < U x) :
+    ∃ K : ℝ → ℝ, MonotoneOn K (Ico 0 1) ∧ ∀ ρ ∈ Ioo (0 : ℝ) 1,
+      HasDerivAt (sphereMean fun x ↦ U x * Real.log (U x)) (ρ * K ρ) ρ := by
+  set w : EuclideanSpace ℝ (Fin (k + 1)) → ℝ := fun x ↦ ‖fderiv ℝ U x‖ ^ 2 * (U x)⁻¹
   have han : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, AnalyticAt ℝ U x := fun x hx ↦
     (hU x hx).analyticAt
-  have hp : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, 0 < U x := fun x hx ↦
-    hpos x (ball_subset_closedBall hx)
-  have hvC : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 v x := fun x hx ↦
+  have hvC : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
+      ContDiffAt ℝ 2 (fun x ↦ U x * Real.log (U x)) x := fun x hx ↦
     (han x hx).contDiffAt.mul ((han x hx).contDiffAt.log (hp x hx).ne')
-  have hΔv : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1,
-      Laplacian.laplacian v x = w x := fun x hx ↦ by
-    have hg : ContDiffAt ℝ 2 (fun t : ℝ ↦ t * Real.log t) (U x) :=
-      contDiffAt_id.mul (contDiffAt_id.log (hp x hx).ne')
-    have h := laplacian_comp_real (g := fun t : ℝ ↦ t * Real.log t) (v := U) (x := x) hg
-      (han x hx).contDiffAt
-    have h1 : deriv (fun t : ℝ ↦ t * Real.log t) =ᶠ[𝓝 (U x)] fun t ↦ Real.log t + 1 := by
-      filter_upwards [isOpen_ne.mem_nhds (hp x hx).ne'] with t ht
-      exact Real.deriv_mul_log ht
-    have h2 : deriv (deriv fun t : ℝ ↦ t * Real.log t) (U x) = (U x)⁻¹ := by
-      rw [h1.deriv_eq, deriv_add_const, Real.deriv_log]
-    rw [h2, (hU x hx).2.eq_of_nhds, Pi.zero_apply, mul_zero, add_zero] at h
-    rw [h, hw, mul_comm]
   have hwC : ∀ x ∈ ball (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, ContDiffAt ℝ 2 w x := by
     intro x hx
     set b := stdOrthonormalBasis ℝ (EuclideanSpace ℝ (Fin (k + 1)))
@@ -410,12 +427,11 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
       ContDiffAt.sum fun i _ ↦
         ((((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp
           (han x hx).fderiv).contDiffAt).pow 2
-    simp only [sum_sq_apply_orthonormalBasis] at h1
+    simp only [← b.norm_dual] at h1
     exact h1.mul ((han x hx).contDiffAt.inv (hp x hx).ne')
   have hMw : MonotoneOn (sphereMean w) (Ico 0 1) :=
     monotoneOn_sphereMean hwC fun x hx ↦
       laplacian_sq_fderiv_div_nonneg (han x hx) (hp x hx) (hU x hx).2
-  set K : ℝ → ℝ := fun ρ ↦ ∫ t in (0 : ℝ)..1, t ^ k * sphereMean w (ρ * t)
   have hmem : ∀ ρ ∈ Ico (0 : ℝ) 1, ∀ t ∈ Icc (0 : ℝ) 1, ρ * t ∈ Ico (0 : ℝ) 1 := fun ρ hρ t ht ↦
     ⟨mul_nonneg hρ.1 ht.1, (mul_le_of_le_one_right hρ.1 ht.2).trans_lt hρ.2⟩
   have hint : ∀ ρ ∈ Ico (0 : ℝ) 1,
@@ -425,26 +441,28 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
       exact fun a ha b hb hab ↦ hMw (hmem ρ hρ a ha) (hmem ρ hρ b hb)
         (mul_le_mul_of_nonneg_left hab hρ.1)
     exact hmono.intervalIntegrable.continuousOn_mul (by fun_prop)
-  have hKm : MonotoneOn K (Ico 0 1) := by
-    intro a ha b hb hab
+  refine ⟨fun ρ ↦ ∫ t in (0 : ℝ)..1, t ^ k * sphereMean w (ρ * t), ?_, fun ρ hρ ↦ ?_⟩
+  · intro a ha b hb hab
     refine intervalIntegral.integral_mono_on zero_le_one (hint a ha) (hint b hb) fun t ht ↦ ?_
     exact mul_le_mul_of_nonneg_left (hMw (hmem a ha t ht) (hmem b hb t ht)
       (mul_le_mul_of_nonneg_right hab ht.1)) (pow_nonneg ht.1 _)
-  have hD : ∀ ρ ∈ Ioo (0 : ℝ) 1, HasDerivAt (sphereMean v) (ρ * K ρ) ρ := fun ρ hρ ↦ by
-    refine (hasDerivAt_sphereMean hvC hρ).congr_deriv ?_
-    congr 1
-    refine intervalIntegral.integral_congr fun t ht ↦ ?_
-    rw [uIcc_of_le zero_le_one] at ht
-    have h := hmem ρ (Ioo_subset_Ico_self hρ) t ht
-    change t ^ k * sphereMean (Laplacian.laplacian v) (ρ * t) = t ^ k * sphereMean w (ρ * t)
-    congr 1
-    refine integral_congr_ae (ae_of_all _ fun ξ ↦ hΔv _ ?_)
-    exact closedBall_subset_ball h.2 (smul_mem_closedBall h.1 ξ)
-  have hvc : ContinuousOn v (closedBall 0 1) :=
-    hc.mul (hc.log fun x hx ↦ (hpos x hx).ne')
-  have hMv : ContinuousOn (sphereMean v) (Icc 0 1) := continuousOn_sphereMean hvc
-  -- `x ↦ M[v](√x)` is convex
-  set Ψ : ℝ → ℝ := fun x ↦ sphereMean v √x with hΨ
+  refine (hasDerivAt_sphereMean hvC hρ).congr_deriv ?_
+  congr 1
+  refine intervalIntegral.integral_congr fun t ht ↦ ?_
+  rw [uIcc_of_le zero_le_one] at ht
+  have h := hmem ρ (Ioo_subset_Ico_self hρ) t ht
+  change t ^ k * sphereMean (Laplacian.laplacian _) (ρ * t) = t ^ k * sphereMean w (ρ * t)
+  congr 1
+  refine integral_congr_ae (ae_of_all _ fun ξ ↦ ?_)
+  have hξ := closedBall_subset_ball h.2 (smul_mem_closedBall h.1 ξ)
+  exact laplacian_mul_log_of_harmonic (hU _ hξ) (hp _ hξ)
+
+/-- If `M` is continuous on `[0, 1]` and `M'(ρ) = ρ K(ρ)` with `K` nondecreasing on `[0, 1)`, then
+`M(r) - M(0) ≤ r² (M(1) - M(0))`: the function `x ↦ M(√x)` is convex. -/
+private lemma sub_le_sq_mul_sub_of_hasDerivAt {M K : ℝ → ℝ} (hM : ContinuousOn M (Icc 0 1))
+    (hK : MonotoneOn K (Ico 0 1)) (hD : ∀ ρ ∈ Ioo (0 : ℝ) 1, HasDerivAt M (ρ * K ρ) ρ) {r : ℝ}
+    (hr : r ∈ Ico (0 : ℝ) 1) : M r - M 0 ≤ r ^ 2 * (M 1 - M 0) := by
+  set Ψ : ℝ → ℝ := fun x ↦ M √x with hΨ
   have hsq : ∀ x ∈ Ioo (0 : ℝ) 1, √x ∈ Ioo (0 : ℝ) 1 := fun x hx ↦
     ⟨Real.sqrt_pos.2 hx.1, (Real.sqrt_lt' one_pos).2 (by simpa using hx.2)⟩
   have hΨD : ∀ x ∈ Ioo (0 : ℝ) 1, HasDerivAt Ψ (K √x / 2) x := fun x hx ↦ by
@@ -453,7 +471,7 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
     have := (hsq x hx).1.ne'
     field_simp
   have hΨc : ContinuousOn Ψ (Ico 0 1) := by
-    refine hMv.comp Real.continuous_sqrt.continuousOn fun x hx ↦ ⟨Real.sqrt_nonneg _, ?_⟩
+    refine hM.comp Real.continuous_sqrt.continuousOn fun x hx ↦ ⟨Real.sqrt_nonneg _, ?_⟩
     exact Real.sqrt_le_one.2 hx.2.le
   have hconv : ConvexOn ℝ (Ico 0 1) Ψ := by
     refine MonotoneOn.convexOn_of_deriv (convex_Ico 0 1) hΨc ?_ ?_
@@ -462,11 +480,10 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
     · rw [interior_Ico]
       intro a ha b hb hab
       rw [(hΨD a ha).deriv, (hΨD b hb).deriv]
-      have := hKm (Ioo_subset_Ico_self (hsq a ha)) (Ioo_subset_Ico_self (hsq b hb))
+      have := hK (Ioo_subset_Ico_self (hsq a ha)) (Ioo_subset_Ico_self (hsq b hb))
         (Real.sqrt_le_sqrt hab)
       linarith
-  have hchord : ∀ s ∈ Ioo r 1, 0 < s →
-      sphereMean v r - sphereMean v 0 ≤ r ^ 2 / s ^ 2 * (sphereMean v s - sphereMean v 0) := by
+  have hchord : ∀ s ∈ Ioo r 1, 0 < s → M r - M 0 ≤ r ^ 2 / s ^ 2 * (M s - M 0) := by
     intro s hs hs0
     have hs2 : s ^ 2 < 1 := by nlinarith [hs.2]
     have hb : r ^ 2 / s ^ 2 ≤ 1 := by
@@ -481,10 +498,10 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
     rw [e1] at h
     simp only [hΨ, Real.sqrt_sq hr.1, Real.sqrt_sq hs0.le, Real.sqrt_zero, smul_eq_mul] at h
     linear_combination h
-  have hlim : Tendsto (fun s ↦ r ^ 2 / s ^ 2 * (sphereMean v s - sphereMean v 0)) (𝓝[<] 1)
-      (𝓝 (r ^ 2 * (sphereMean v 1 - sphereMean v 0))) := by
-    have h1 : Tendsto (sphereMean v) (𝓝[<] 1) (𝓝 (sphereMean v 1)) := by
-      refine (hMv 1 (by simp)).mono_left ?_
+  have hlim : Tendsto (fun s ↦ r ^ 2 / s ^ 2 * (M s - M 0)) (𝓝[<] 1)
+      (𝓝 (r ^ 2 * (M 1 - M 0))) := by
+    have h1 : Tendsto M (𝓝[<] 1) (𝓝 (M 1)) := by
+      refine (hM 1 (by simp)).mono_left ?_
       rw [← nhdsWithin_Ioo_eq_nhdsLT one_pos]
       exact nhdsWithin_mono _ Ioo_subset_Icc_self
     have h2 : Tendsto (fun s : ℝ ↦ r ^ 2 / s ^ 2) (𝓝[<] 1) (𝓝 (r ^ 2 / 1 ^ 2)) :=
@@ -494,6 +511,21 @@ theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
   refine ge_of_tendsto hlim ?_
   filter_upwards [Ioo_mem_nhdsLT hr.2, Ioo_mem_nhdsLT zero_lt_one] with s hs hs'
   exact hchord s hs hs'.1
+
+/-- The entropy inequality `M[U log U](r) - M[U log U](0) ≤ r² (M[U log U](1) - M[U log U](0))`
+for a positive function `U`, harmonic in the ball and continuous in its closure. -/
+theorem sphereMean_mul_log_le {U : EuclideanSpace ℝ (Fin (k + 1)) → ℝ}
+    (hU : HarmonicOnNhd U (ball 0 1)) (hc : ContinuousOn U (closedBall 0 1))
+    (hpos : ∀ x ∈ closedBall (0 : EuclideanSpace ℝ (Fin (k + 1))) 1, 0 < U x)
+    {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
+    sphereMean (fun x ↦ U x * Real.log (U x)) r - U 0 * Real.log (U 0) ≤
+      r ^ 2 * (sphereMean (fun x ↦ U x * Real.log (U x)) 1 - U 0 * Real.log (U 0)) := by
+  obtain ⟨K, hK, hD⟩ := exists_monotone_hasDerivAt_sphereMean_mul_log hU fun x hx ↦
+    hpos x (ball_subset_closedBall hx)
+  have h0 : sphereMean (fun x ↦ U x * Real.log (U x)) 0 = U 0 * Real.log (U 0) := sphereMean_zero _
+  rw [← h0]
+  exact sub_le_sq_mul_sub_of_hasDerivAt
+    (continuousOn_sphereMean (hc.mul (hc.log fun x hx ↦ (hpos x hx).ne'))) hK hD hr
 
 end SphereAux
 

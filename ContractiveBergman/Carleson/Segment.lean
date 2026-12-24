@@ -35,10 +35,6 @@ namespace ContractiveBergman.Carleson
 
 /-! ### The integers `primeProd κ` -/
 
-private theorem primeProd_add (κ l : Nat.Primes →₀ ℕ) :
-    primeProd (κ + l) = primeProd κ * primeProd l :=
-  Finsupp.prod_add_index' (fun _ ↦ pow_zero _) (fun _ _ _ ↦ pow_add _ _ _)
-
 /-- `primeProd κ ≥ 1`. -/
 theorem one_le_primeProd (κ : Nat.Primes →₀ ℕ) : (1 : ℝ) ≤ primeProd κ := by
   exact_mod_cast Nat.one_le_iff_ne_zero.2 (primeProd_ne_zero κ)

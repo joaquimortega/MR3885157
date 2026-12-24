@@ -42,14 +42,6 @@ theorem polyFun_eq_sum (P : MvPolynomial ι ℂ) (z : ι → ℂ) :
     polyFun P z = ∑ κ ∈ P.support, P.coeff κ * monomialFun κ z :=
   MvPolynomial.eval_eq z P
 
-/-- Polynomials are measurable for the product σ-algebra. -/
-theorem measurable_polyFun (P : MvPolynomial ι ℂ) : Measurable (polyFun P) := by
-  have h : polyFun P = fun z ↦ ∑ κ ∈ P.support, P.coeff κ * ∏ i ∈ κ.support, z i ^ κ i := by
-    funext z
-    exact polyFun_eq_sum P z
-  rw [h]
-  fun_prop
-
 /-- `polyFun` commutes with subtraction. -/
 theorem polyFun_sub (P Q : MvPolynomial ι ℂ) : polyFun (P - Q) = polyFun P - polyFun Q := by
   funext z
@@ -227,19 +219,14 @@ theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ 
 
 /-! ### The measures on the disc -/
 
-/-- For `α = 1` the measure `m_α` is the normalized arc length of the circle. -/
-theorem bergmanMeasure_one : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
-
 /-- A point of `[0, 1] × 𝕋` in the parametrization of `bergmanMeasure_eq_map`. -/
 theorem ae_mem_Icc_and_norm_le_one :
     ∀ᵐ y ∂(volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure,
       y.1 ∈ Icc (0 : ℝ) 1 ∧ ‖y.2‖ ≤ 1 := by
-  have : IsProbabilityMeasure circleMeasure :=
-    bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
   have h1 : ∀ᵐ x ∂volume.restrict (Icc (0 : ℝ) 1), x ∈ Icc (0 : ℝ) 1 :=
     ae_restrict_mem measurableSet_Icc
   have h2 : ∀ᵐ w ∂circleMeasure, ‖w‖ ≤ 1 :=
-    bergmanMeasure_one ▸ ae_norm_le_one_bergmanMeasure 1
+    ae_norm_eq_one_circleMeasure.mono fun _ h ↦ h.le
   filter_upwards [Measure.quasiMeasurePreserving_fst.ae h1,
     Measure.quasiMeasurePreserving_snd.ae h2] with y hy1 hy2
   exact ⟨hy1, hy2⟩
@@ -275,8 +262,6 @@ theorem integral_bergmanMeasure_rotate (hα : 1 ≤ α) (u : Circle) {g : ℂ �
   rcases hα.eq_or_lt with rfl | h
   · rw [bergmanMeasure_one]
     exact integral_circleMeasure_rotate u hg
-  have : IsProbabilityMeasure circleMeasure :=
-    bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
   have : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
   have hm : Measurable fun y : ℝ × ℂ ↦ (√(1 - y.1 ^ (1 / (α - 1))) : ℂ) * y.2 := by fun_prop
   rw [bergmanMeasure_eq_map h,
@@ -518,12 +503,6 @@ theorem enorm_coeff_le_sqrt (hα : 1 ≤ α) (hp : 0 < p) (κ : ι →₀ ℕ) (
 
 /-! ### Sums of the coefficients `c_α(κ)` -/
 
-/-- `c_α(j) ≥ 1` for `α ≥ 1`. -/
-theorem one_le_binomCoeff (hα : 1 ≤ α) (j : ℕ) : 1 ≤ binomCoeff α j := by
-  refine Finset.one_le_prod₀ fun i _ ↦ ?_
-  rw [one_le_div (by positivity)]
-  linarith
-
 /-- `c_α(κ) ≥ 1` for `α ≥ 1`. -/
 theorem one_le_multiCoeff (hα : 1 ≤ α) (κ : ι →₀ ℕ) : 1 ≤ multiCoeff α κ :=
   Finset.one_le_prod₀ fun _ _ ↦ one_le_binomCoeff hα _
@@ -581,5 +560,38 @@ theorem sum_multiCoeff_mul_le (hα : 0 < α) {x : ι → ℝ} (hx0 : ∀ i, 0 �
   rw [← Finset.prod_sum]
   exact Finset.prod_le_prod₀ (fun i _ ↦ Finset.sum_nonneg fun j _ ↦ hf0 _ _)
     fun i _ ↦ sum_binomCoeff_mul_le hα (hx0 i) (hx1 i) N
+
+/-! ### The pairing with a symbol -/
+
+/-- The pairing as a sum over any set containing the support. -/
+theorem symbolPairing_eq_sum (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) {P : MvPolynomial ι ℂ}
+    {s : Finset (ι →₀ ℕ)} (h : P.support ⊆ s) :
+    symbolPairing α ρ P = ∑ κ ∈ s, P.coeff κ * ρ κ / multiCoeff α κ := by
+  refine Finset.sum_subset h fun x _ hx ↦ ?_
+  rw [MvPolynomial.notMem_support_iff.1 hx, zero_mul, zero_div]
+
+/-- `P ↦ ⟨P, φ⟩` as a linear map. -/
+noncomputable def symbolPairingₗ (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : MvPolynomial ι ℂ →ₗ[ℂ] ℂ where
+  toFun := symbolPairing α ρ
+  map_add' P Q := by
+    classical
+    rw [symbolPairing_eq_sum α ρ MvPolynomial.support_add,
+      symbolPairing_eq_sum α ρ (Finset.subset_union_left (s₂ := Q.support)),
+      symbolPairing_eq_sum α ρ (Finset.subset_union_right (s₁ := P.support)),
+      ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun κ _ ↦ by
+      rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, add_mul, add_div]
+  map_smul' c P := by
+    rw [symbolPairing_eq_sum α ρ MvPolynomial.support_smul, symbolPairing, RingHom.id_apply,
+      smul_eq_mul, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun κ _ ↦ by
+      rw [AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply, smul_eq_mul, mul_assoc, mul_div_assoc]
+
+/-- The pairing of a monomial. -/
+theorem symbolPairing_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (μ : ι →₀ ℕ) (c : ℂ) :
+    symbolPairing α ρ (MvPolynomial.monomial μ c) = c * ρ μ / multiCoeff α μ := by
+  classical
+  rw [symbolPairing_eq_sum α ρ MvPolynomial.support_monomial_subset, Finset.sum_singleton,
+    MvPolynomial.coeff_monomial, ite_eq_left rfl]
 
 end ContractiveBergman

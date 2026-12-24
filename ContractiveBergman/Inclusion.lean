@@ -7,10 +7,16 @@ module
 
 public import Mathlib
 public import ContractiveBergman.OneVar
-public import Monotonicity.Applications.SU11
 
 /-!
 # Contractive inclusions of Bergman spaces: Theorem 1 and Corollaries 2 and 3
+
+`‖f‖_{A^q_β} ≤ ‖f‖_{A^p_α}` whenever `A^p_α(𝔻)` is contained in `A^q_β(𝔻)` for `p ≤ q`,
+`α, β ≥ 1` (`bergmanNorm_le_bergmanNorm`), with the case of equality for `β = α + 1`; Bayart,
+Brevig, Haimi, Ortega-Cerdà and Perfekt, Trans. Amer. Math. Soc. 371 (2019), §2. The paper states
+Theorem 1 for `α ≥ α₀ > 1` and proves it with a variational problem; here it follows, for every
+`α > 1`, from the comparison theorem `Monotonicity.theorem4_3` applied to `G(x) = x^{β/α}`
+(see item 2.1 of `NOTEBOOK.md`). See `blueprint/M02_Inclusion.md`.
 -/
 
 @[expose] public section
@@ -22,16 +28,6 @@ namespace ContractiveBergman
 
 variable {α β p q : ℝ} {f : ℂ → ℂ}
 
-/-- `extIntegral` of a function which is a.e. nonnegative is its lower integral. -/
-private lemma extIntegral_of_nonneg {X : Type*} [MeasurableSpace X] {m : Measure X} {g : X → ℝ}
-    (hg : ∀ᵐ x ∂m, 0 ≤ g x) :
-    Monotonicity.extIntegral m g = ((∫⁻ x, ENNReal.ofReal (g x) ∂m : ℝ≥0∞) : EReal) := by
-  have h : ∫⁻ x, ENNReal.ofReal (-g x) ∂m = 0 := by
-    rw [lintegral_congr_ae (g := fun _ ↦ 0)]
-    · simp
-    · exact hg.mono fun x hx ↦ ENNReal.ofReal_of_nonpos (neg_nonpos.2 hx)
-  rw [Monotonicity.extIntegral, h, EReal.coe_ennreal_zero, sub_zero]
-
 private lemma ae_mem_ball_invariant :
     ∀ᵐ z ∂Monotonicity.discMeasure, z ∈ ball (0 : ℂ) 1 :=
   (withDensity_absolutelyContinuous _ _).ae_le (ae_restrict_mem measurableSet_ball)
@@ -40,7 +36,7 @@ private lemma discDensity_nonneg (α p : ℝ) (f : ℂ → ℂ) :
     ∀ᵐ z ∂Monotonicity.discMeasure, 0 ≤ Monotonicity.discDensity α p f z := by
   filter_upwards [ae_mem_ball_invariant] with z hz
   have hZ : 0 < 1 - ‖z‖ ^ 2 :=
-    sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero)
+    one_sub_sq_norm_pos (mem_ball_zero_iff.1 hz)
   exact mul_nonneg (by positivity) (Real.rpow_nonneg hZ.le _)
 
 /-- The `p`-th power of the norm as a multiple of the integral of the density. -/
@@ -57,6 +53,38 @@ private lemma bergmanNorm_discState (hα : 1 < α) (hp : 0 < p) {a : ℂ} (ha : 
     (Monotonicity.differentiableOn_discState α p ha)).1
     (Monotonicity.isDiscNormalized_discState hα hp ha)
 
+/-- The integral of `G(x) = x^{β/α}` of the density of `f` for `(α, p)` is the integral of the
+density of `f` for `(β, pβ/α)`. -/
+private lemma extIntegral_rpow_discDensity (hα : 0 < α) (p β : ℝ) (f : ℂ → ℂ) :
+    Monotonicity.extIntegral Monotonicity.discMeasure
+        (fun z ↦ Monotonicity.discDensity α p f z ^ (β / α)) =
+      ((∫⁻ z, ENNReal.ofReal (Monotonicity.discDensity β (p * β / α) f z)
+        ∂Monotonicity.discMeasure : ℝ≥0∞) : EReal) := by
+  have hGf : (fun z ↦ Monotonicity.discDensity α p f z ^ (β / α))
+      =ᵐ[Monotonicity.discMeasure] Monotonicity.discDensity β (p * β / α) f := by
+    filter_upwards [ae_mem_ball_invariant] with z hz
+    have hZ : 0 < 1 - ‖z‖ ^ 2 := one_sub_sq_norm_pos (mem_ball_zero_iff.1 hz)
+    simp only [Monotonicity.discDensity]
+    rw [Real.mul_rpow (by positivity) (Real.rpow_nonneg hZ.le _), ← Real.rpow_mul (norm_nonneg _),
+      ← Real.rpow_mul hZ.le, mul_div_cancel₀ _ hα.ne', ← mul_div_assoc]
+  rw [Monotonicity.extIntegral_eq_lintegral_of_nonneg_ae]
+  · exact congrArg _ (lintegral_congr_ae (hGf.fun_comp ENNReal.ofReal))
+  filter_upwards [hGf, discDensity_nonneg β (p * β / α) f] with z hz h
+  rwa [hz]
+
+/-- `x ↦ x^s`, `s > 1`, is not linear on `[0, 1]`. -/
+private lemma not_isLinearOn_rpow {s : ℝ} (hs : 1 < s) :
+    ¬ Monotonicity.IsLinearOn (fun x ↦ x ^ s) 1 := by
+  rintro ⟨a, ha⟩
+  have h2 := ha 1 (right_mem_Icc.2 zero_le_one)
+  have h3 := ha (1 / 2) ⟨by norm_num, by norm_num⟩
+  simp only [Real.one_rpow, mul_one] at h2 h3
+  rw [← h2, one_mul] at h3
+  have h4 : (1 / 2 : ℝ) ^ s < (1 / 2 : ℝ) ^ (1 : ℝ) :=
+    Real.rpow_lt_rpow_of_exponent_gt (by norm_num) (by norm_num) hs
+  rw [Real.rpow_one] at h4
+  exact h4.ne h3
+
 /-- The key lemma for a function of norm `1`, with the case of equality. -/
 private lemma key_normalized (hα : 1 < α) (hαβ : α ≤ β) (hp : 0 < p)
     (hf : DifferentiableOn ℂ f (ball 0 1)) (h1 : bergmanNorm α p f = 1) :
@@ -68,10 +96,9 @@ private lemma key_normalized (hα : 1 < α) (hαβ : α ≤ β) (hp : 0 < p)
   have hβ : 1 < β := hα.trans_le hαβ
   set q := p * β / α
   have hq0 : 0 < q := div_pos (mul_pos hp (one_pos.trans hβ)) hα0
-  set s := β / α with hs
-  have hs1 : 1 ≤ s := (one_le_div hα0).2 hαβ
-  have hs0 : 0 < s := one_pos.trans_le hs1
-  set G : ℝ → ℝ := fun x ↦ x ^ s with hG
+  set G : ℝ → ℝ := fun x ↦ x ^ (β / α)
+  have hs1 : 1 ≤ β / α := (one_le_div hα0).2 hαβ
+  have hs0 : 0 < β / α := one_pos.trans_le hs1
   have hGc : ConvexOn ℝ (Icc 0 1) G :=
     (convexOn_rpow hs1).subset Icc_subset_Ici_self (convex_Icc 0 1)
   have hGcont : ContinuousOn G (Icc 0 1) := (Real.continuous_rpow_const hs0.le).continuousOn
@@ -79,41 +106,21 @@ private lemma key_normalized (hα : 1 < α) (hαβ : α ≤ β) (hp : 0 < p)
   have hnorm := (isDiscNormalized_iff_bergmanNorm_eq_one hα hp hf).2 h1
   have h43 := Monotonicity.theorem4_3 hα hp hGc hGcont hG0 hf hnorm
   have h0 : ‖(0 : ℂ)‖ < 1 := by simp
-  -- `G` of the density of `f` and of the coherent state at `0`
-  have hGf : (fun z ↦ G (Monotonicity.discDensity α p f z)) =ᵐ[Monotonicity.discMeasure]
-      Monotonicity.discDensity β q f := by
-    filter_upwards [ae_mem_ball_invariant] with z hz
-    have hZ : 0 < 1 - ‖z‖ ^ 2 :=
-      sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero)
-    simp only [hG, Monotonicity.discDensity]
-    rw [Real.mul_rpow (by positivity) (Real.rpow_nonneg hZ.le _), ← Real.rpow_mul (norm_nonneg _),
-      ← Real.rpow_mul hZ.le, hs, mul_div_cancel₀ _ hα0.ne', ← mul_div_assoc]
-  have hG₀ : (fun z ↦ G (Monotonicity.discDensity α p (Monotonicity.discState α p 0) z))
-      =ᵐ[Monotonicity.discMeasure]
-      Monotonicity.discDensity β q (Monotonicity.discState β q 0) := by
-    filter_upwards [ae_mem_ball_invariant] with z hz
-    have hZ : 0 < 1 - ‖z‖ ^ 2 :=
-      sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero)
-    have h (a b : ℝ) : Monotonicity.discState a b 0 z = 1 := by
-      simp [Monotonicity.discState]
-    simp only [hG, Monotonicity.discDensity, h, norm_one, Real.one_rpow, one_mul]
-    rw [← Real.rpow_mul hZ.le, hs, mul_div_cancel₀ _ hα0.ne']
+  -- the two integrals in the comparison theorem; the states at `0` are the constant `1`
+  have hstate : Monotonicity.discState α p 0 = Monotonicity.discState β q 0 := by
+    funext z
+    simp [Monotonicity.discState]
   have hEf : Monotonicity.extIntegral Monotonicity.discMeasure
         (fun z ↦ G (Monotonicity.discDensity α p f z)) =
       ((∫⁻ z, ENNReal.ofReal (Monotonicity.discDensity β q f z)
-        ∂Monotonicity.discMeasure : ℝ≥0∞) : EReal) := by
-    rw [extIntegral_of_nonneg]
-    · exact congrArg _ (lintegral_congr_ae (hGf.fun_comp ENNReal.ofReal))
-    filter_upwards [hGf, discDensity_nonneg β q f] with z hz h
-    rwa [hz]
+        ∂Monotonicity.discMeasure : ℝ≥0∞) : EReal) :=
+    extIntegral_rpow_discDensity hα0 p β f
   have hE₀ : Monotonicity.extIntegral Monotonicity.discMeasure
         (fun z ↦ G (Monotonicity.discDensity α p (Monotonicity.discState α p 0) z)) =
       ((∫⁻ z, ENNReal.ofReal (Monotonicity.discDensity β q (Monotonicity.discState β q 0) z)
         ∂Monotonicity.discMeasure : ℝ≥0∞) : EReal) := by
-    rw [extIntegral_of_nonneg]
-    · exact congrArg _ (lintegral_congr_ae (hG₀.fun_comp ENNReal.ofReal))
-    filter_upwards [hG₀, discDensity_nonneg β q (Monotonicity.discState β q 0)] with z hz h
-    rwa [hz]
+    rw [← hstate]
+    exact extIntegral_rpow_discDensity hα0 p β _
   have hN₀ := rpow_eq_const_mul hβ hq0 (Monotonicity.differentiableOn_discState β q h0)
   rw [bergmanNorm_discState hβ hq0 h0, ENNReal.one_rpow] at hN₀
   have hN := rpow_eq_const_mul hβ hq0 hf
@@ -123,16 +130,7 @@ private lemma key_normalized (hα : 1 < α) (hαβ : α ≤ β) (hp : 0 < p)
     refine (ENNReal.rpow_le_rpow_iff hq0).1 ?_
     rw [ENNReal.one_rpow, hN, hN₀]
     exact mul_le_mul_right h _
-  have hlin : ¬ Monotonicity.IsLinearOn G 1 := by
-    rintro ⟨a, ha⟩
-    have h2 := ha 1 (right_mem_Icc.2 zero_le_one)
-    have h3 := ha (1 / 2) ⟨by norm_num, by norm_num⟩
-    simp only [hG, Real.one_rpow, mul_one] at h2 h3
-    rw [← h2, one_mul] at h3
-    have h4 : (1 / 2 : ℝ) ^ s < (1 / 2 : ℝ) ^ (1 : ℝ) :=
-      Real.rpow_lt_rpow_of_exponent_gt (by norm_num) (by norm_num) ((one_lt_div hα0).2 hlt)
-    rw [Real.rpow_one] at h4
-    exact h4.ne h3
+  have hlin : ¬ Monotonicity.IsLinearOn G 1 := not_isLinearOn_rpow ((one_lt_div hα0).2 hlt)
   refine h43.2 hlin 0 h0 ?_ ?_
   · rw [hEf, hE₀, EReal.coe_ennreal_eq_coe_ennreal_iff]
     rw [heq, ENNReal.one_rpow] at hN
@@ -183,8 +181,8 @@ private lemma bergmanNorm_key (hα : 1 < α) (hαβ : α ≤ β) (hp : 0 < p)
 
 /-- **Theorem 1**, the inequality, for every `α > 1` (in the paper `α ≥ α₀`). -/
 theorem bergmanNorm_add_one_le (hα : 1 < α) (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1)) :
-    bergmanNorm (α + 1) (p * (α + 1) / α) f ≤ bergmanNorm α p f := by
-  exact bergmanNorm_key hα (by linarith) hp hf
+    bergmanNorm (α + 1) (p * (α + 1) / α) f ≤ bergmanNorm α p f :=
+  bergmanNorm_key hα (by linarith) hp hf
 
 /-- **Theorem 1**, the case of equality, for every `α > 1` (in the paper `α > α₀`). -/
 theorem bergmanNorm_add_one_eq_iff (hα : 1 < α) (hp : 0 < p) (hf : MemBergman α p f) :
@@ -224,7 +222,7 @@ theorem bergmanNorm_add_one_eq_iff (hα : 1 < α) (hp : 0 < p) (hf : MemBergman 
     simp only [hgw z (mem_ball_zero_iff.1 hz), Monotonicity.discState]
     ring
   · rintro ⟨C, ξ, hξ, hfC⟩
-    have hZ : 0 < 1 - ‖ξ‖ ^ 2 := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hξ two_ne_zero)
+    have hZ : 0 < 1 - ‖ξ‖ ^ 2 := one_sub_sq_norm_pos hξ
     set c : ℂ := C / ((1 - ‖ξ‖ ^ 2) ^ (α / p) : ℝ) with hc
     have h : EqOn f (fun z ↦ c * Monotonicity.discState α p ξ z) (ball 0 1) := by
       intro z hz
@@ -273,10 +271,7 @@ theorem bergmanNorm_le_bergmanNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α)
   subst h1
   refine iSup₂_le fun r hr ↦ ?_
   set g : ℂ → ℂ := fun w ↦ f (r * w)
-  have hmaps : MapsTo (fun w : ℂ ↦ (r : ℂ) * w) (closedBall 0 1) (ball 0 1) := by
-    intro w hw
-    rw [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg hr.1.le]
-    exact (mul_le_of_le_one_right hr.1.le (mem_closedBall_zero_iff.1 hw)).trans_lt hr.2
+  have hmaps := mapsTo_mul_closedBall (Ioo_subset_Ico_self hr)
   have hgc : ContinuousOn g (closedBall 0 1) := hf.continuousOn.comp (by fun_prop) hmaps
   have hgd : DifferentiableOn ℂ g (ball 0 1) :=
     hf.comp (by fun_prop) (hmaps.mono_left ball_subset_closedBall)
@@ -308,8 +303,8 @@ theorem bergmanNorm_le_bergmanNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α)
 
 /-- Carleman's inequality (7). -/
 theorem carleman (hf : DifferentiableOn ℂ f (ball 0 1)) :
-    bergmanNorm 2 2 f ≤ bergmanNorm 1 1 f := by
-  exact bergmanNorm_le_bergmanNorm one_pos one_le_two le_rfl one_le_two (by norm_num) hf
+    bergmanNorm 2 2 f ≤ bergmanNorm 1 1 f :=
+  bergmanNorm_le_bergmanNorm one_pos one_le_two le_rfl one_le_two (by norm_num) hf
 
 /-- Burbea's inequality (8). -/
 theorem burbea (hp : 0 < p) (n : ℕ) (hf : DifferentiableOn ℂ f (ball 0 1)) :
@@ -328,7 +323,8 @@ theorem corollary2 (hf : DifferentiableOn ℂ f (ball 0 1)) :
   refine bergmanNorm_le_bergmanNorm (one_pos.trans_le hk) h hk hl ?_ hf
   rw [div_self (one_pos.trans_le hl).ne', div_self (one_pos.trans_le hk).ne']
 
-/-- **Corollary 3**. -/
+/-- **Corollary 3**: for `f = ∑ aⱼ wʲ` and `n ∈ ℕ`, the norm of `A²_{n+2}(𝔻)` is given by the
+coefficients, and it is at most the norm of `A^{2/(1+n/2)}_2(𝔻)`. -/
 theorem corollary3 (n : ℕ) {a : ℕ → ℂ}
     (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) :
     bergmanNorm (n + 2) 2 f = (∑' j, ‖a j‖ₑ ^ 2 / ENNReal.ofReal (binomCoeff (n + 2) j)) ^

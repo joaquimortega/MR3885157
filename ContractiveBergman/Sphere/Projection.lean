@@ -7,10 +7,18 @@ module
 
 public import Mathlib
 public import ContractiveBergman.OneVar
+public import AnalysisToolkit.Complex.Polar
 public import TauCeti.MeasureTheory.Constructions.HaarToSphere
 
 /-!
 # Lemma 7: the projection of the sphere measure to the disc
+
+The image of the normalized surface measure of `𝕊^n ⊂ ℝ^(n+1)` under `x ↦ x₁ + i x₂` is
+`m_{(n+1)/2}` (`map_sphereMeasure`; Lemma 7 of Bayart, Brevig, Haimi, Ortega-Cerdà and Perfekt,
+Trans. Amer. Math. Soc. 371 (2019)). Both measures are probabilities, so it is enough to see that
+they are proportional. The surface integral is written as an integral over `ℝ^(n+1) = ℂ × ℝ^m`
+(polar coordinates), and the variables of `ℂ` are changed by `w = s u / √(1 - |u|²)`, `s = |y|`.
+See `blueprint/M04_Sphere.md`.
 -/
 
 @[expose] public section
@@ -20,6 +28,15 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
 
+/-- The normalized surface measure of the sphere is a probability measure. -/
+instance SphereAux.isProbabilityMeasure_sphereMeasure (k : ℕ) :
+    IsProbabilityMeasure (sphereMeasure k) := by
+  have : NeZero (volume : Measure (EuclideanSpace ℝ (Fin (k + 1)))).toSphere :=
+    ⟨Measure.toSphere_ne_zero _⟩
+  refine ⟨?_⟩
+  rw [sphereMeasure, smul_apply, smul_eq_mul,
+    ENNReal.inv_mul_cancel (Measure.measure_univ_ne_zero.2 this.out) (measure_ne_top _ _)]
+
 namespace Projection
 
 variable {m : ℕ} {h : ℂ → ℝ≥0∞}
@@ -27,12 +44,14 @@ variable {m : ℕ} {h : ℂ → ℝ≥0∞}
 /-- The indicator of `(-∞, 1)`. -/
 noncomputable def chi (t : ℝ) : ℝ≥0∞ := (Iio 1).indicator 1 t
 
+/-- `chi` is measurable. -/
 theorem measurable_chi : Measurable chi := measurable_one.indicator measurableSet_Iio
 
 /-- The two first coordinates as a complex number. -/
 noncomputable def proj (x : EuclideanSpace ℝ (Fin (m + 2))) : ℂ :=
   (x 0 : ℝ) + (x 1 : ℝ) * Complex.I
 
+/-- The projection `proj` is measurable. -/
 theorem measurable_proj : Measurable (proj (m := m)) := by
   unfold proj
   fun_prop
@@ -65,53 +84,6 @@ theorem lintegral_toSphere_eq (hh : Measurable h) :
   have hr' : r ≠ 0 := ne_of_gt hr0
   simp only [finrank_euclideanSpace_fin, hn, hp, inv_smul_smul₀ hr',
     show m + 2 - 1 = m + 1 by omega]
-  ring
-
-/-- Polar coordinates in `ℂ`. -/
-theorem lintegral_polar (F : ℂ → ℝ≥0∞) (hF : Measurable F) :
-    ∫⁻ w, F w = ∫⁻ θ in Ioo (-Real.pi) Real.pi, ∫⁻ r in Ioi (0 : ℝ),
-      ENNReal.ofReal r * F (r * Complex.exp (θ * Complex.I)) := by
-  rw [← Complex.lintegral_comp_polarCoord_symm, polarCoord_target,
-    Measure.volume_eq_prod, ← Measure.prod_restrict, lintegral_prod_symm]
-  · refine lintegral_congr fun θ ↦ lintegral_congr fun r ↦ ?_
-    rw [Complex.polarCoord_symm_apply, Complex.exp_mul_I, smul_eq_mul]
-    push_cast
-    rfl
-  · refine Measurable.aemeasurable ?_
-    refine (measurable_fst.ennreal_ofReal).smul (hF.comp ?_)
-    have : Measurable fun p : ℝ × ℝ ↦ Complex.polarCoord.symm p := by
-      simp only [Complex.polarCoord_symm_apply]
-      fun_prop
-    exact this
-
-/-- The normalized measure of the circle as an integral over the angle. -/
-theorem lintegral_circleMeasure (hh : Measurable h) :
-    ∫⁻ w, h w ∂circleMeasure = (ENNReal.ofReal (2 * Real.pi))⁻¹ *
-      ∫⁻ θ in Ioo (-Real.pi) Real.pi, h (Complex.exp (θ * Complex.I)) := by
-  have hc : Measurable fun θ : UnitAddCircle ↦ (AddCircle.toCircle θ : ℂ) :=
-    (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable
-  have hvol : (AddCircle.haarAddCircle (T := 1)) = (volume : Measure UnitAddCircle) := by
-    rw [AddCircle.volume_eq_smul_haarAddCircle, ENNReal.ofReal_one, one_smul]
-  rw [circleMeasure, lintegral_map hh hc, hvol,
-    ← AddCircle.lintegral_preimage 1 (-(1 / 2)), show -(1 / 2 : ℝ) + 1 = 1 / 2 by norm_num,
-    ← Measure.restrict_congr_set Ioo_ae_eq_Ioc]
-  have himg : (fun t : ℝ ↦ 2 * Real.pi * t) '' Ioo (-(1 / 2)) (1 / 2) =
-      Ioo (-Real.pi) Real.pi := by
-    rw [image_mul_left_Ioo (by positivity)]
-    congr 1 <;> ring
-  have hcv := lintegral_image_eq_lintegral_abs_deriv_mul (s := Ioo (-(1 / 2) : ℝ) (1 / 2))
-    measurableSet_Ioo (f := fun t : ℝ ↦ 2 * Real.pi * t) (f' := fun _ ↦ 2 * Real.pi)
-    (fun t _ ↦ by simpa using ((hasDerivAt_id t).const_mul (2 * Real.pi)).hasDerivWithinAt)
-    ((mul_right_injective₀ (by positivity)).injOn) (fun θ ↦ h (Complex.exp (θ * Complex.I)))
-  rw [himg] at hcv
-  rw [hcv, lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, ← mul_assoc,
-    abs_of_pos (by positivity),
-    ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.2 (by positivity)).ne' ENNReal.ofReal_ne_top,
-    one_mul]
-  refine lintegral_congr fun t ↦ ?_
-  rw [AddCircle.toCircle_apply_mk, Circle.coe_exp]
-  congr 3
-  push_cast
   ring
 
 /-- The substitution `r = s ρ / √(1 - ρ²)`. -/
@@ -194,23 +166,8 @@ theorem lintegral_plane_eq_disc {s : ℝ} (hs : 0 < s) (hh : Measurable h) :
     · fun_prop
   have hF : Measurable fun w : ℂ ↦ h ((√(‖w‖ ^ 2 + s ^ 2))⁻¹ • w) * chi (‖w‖ ^ 2 + s ^ 2) :=
     (hh.comp (by fun_prop)).mul (measurable_chi.comp (by fun_prop))
-  rw [← lintegral_indicator measurableSet_ball, lintegral_polar _ hF,
-    lintegral_polar _ (hGm.indicator measurableSet_ball)]
-  refine lintegral_congr fun θ ↦ ?_
-  have hn : ∀ r : ℝ, 0 ≤ r → ‖(r : ℂ) * Complex.exp (θ * Complex.I)‖ = r := fun r hr ↦ by
-    rw [norm_mul, Complex.norm_exp_ofReal_mul_I, mul_one, Complex.norm_of_nonneg hr]
-  have hR : ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal r *
-        (ball (0 : ℂ) 1).indicator G (r * Complex.exp (θ * Complex.I)) =
-      ∫⁻ r in Ioo (0 : ℝ) 1, ENNReal.ofReal r * G (r * Complex.exp (θ * Complex.I)) := by
-    rw [← Ioi_inter_Iio, inter_comm, ← setLIntegral_indicator measurableSet_Iio]
-    refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
-    have hr0 : (0 : ℝ) ≤ r := le_of_lt hr
-    by_cases h1 : r < 1
-    · rw [indicator_of_mem (show r ∈ Iio (1 : ℝ) from h1), indicator_of_mem]
-      rwa [mem_ball_zero_iff, hn r hr0]
-    · rw [indicator_of_notMem (show r ∉ Iio (1 : ℝ) from h1), indicator_of_notMem, mul_zero]
-      rwa [mem_ball_zero_iff, hn r hr0]
-  rw [hR, lintegral_Ioi_subst hs]
+  rw [AnalysisToolkit.lintegral_eq_lintegral_circleMap 0 hF,
+    AnalysisToolkit.setLIntegral_ball_eq_lintegral_circleMap 0 1 hGm, lintegral_Ioi_subst hs]
   refine setLIntegral_congr_fun measurableSet_Ioo fun ρ hρ ↦ ?_
   have h1 : 0 < 1 - ρ ^ 2 := by nlinarith [hρ.1, hρ.2]
   have h2 : (0 : ℝ) < √(1 - ρ ^ 2) := Real.sqrt_pos.2 h1
@@ -223,9 +180,13 @@ theorem lintegral_plane_eq_disc {s : ℝ} (hs : 0 < s) (hh : Measurable h) :
     ring
   have hsq : √(r ^ 2 + s ^ 2) = s / √(1 - ρ ^ 2) := by
     rw [hsum, Real.sqrt_div' _ h1.le, Real.sqrt_sq hs.le]
-  have hu : (√(r ^ 2 + s ^ 2))⁻¹ • ((r : ℂ) * Complex.exp (θ * Complex.I)) =
-      (ρ : ℂ) * Complex.exp (θ * Complex.I) := by
-    rw [Complex.real_smul, ← mul_assoc, ← Complex.ofReal_mul]
+  have hn : ∀ t : ℝ, 0 ≤ t → ∀ θ : ℝ, ‖circleMap 0 t θ‖ = t := fun t ht θ ↦ by
+    rw [norm_circleMap_zero, abs_of_nonneg ht]
+  congr 1
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_congr fun θ ↦ ?_
+  have hu : (√(r ^ 2 + s ^ 2))⁻¹ • circleMap 0 r θ = circleMap 0 ρ θ := by
+    rw [circleMap_zero, circleMap_zero, Complex.real_smul, ← mul_assoc, ← Complex.ofReal_mul]
     congr 2
     rw [hsq, hr]
     field_simp
@@ -255,6 +216,7 @@ theorem lintegral_split (F : ℂ × EuclideanSpace ℝ (Fin m) → ℝ≥0∞) (
   · ext i
     simp [Fin.tail, MeasurableEquiv.prodAssoc]
 
+/-- Pythagoras for the splitting `ℝ^(m+2) = ℂ × ℝ^m`. -/
 theorem norm_sq_split (x : EuclideanSpace ℝ (Fin (m + 2))) :
     ‖x‖ ^ 2 = ‖proj x‖ ^ 2 + ‖(WithLp.toLp 2 fun i ↦ x i.succ.succ :
       EuclideanSpace ℝ (Fin m))‖ ^ 2 := by
@@ -365,62 +327,42 @@ theorem lintegral_space_zero (hh : Measurable h) :
     have hn : ‖proj x‖ = ‖x‖ := by
       rw [← hx, LinearIsometryEquiv.norm_map]
     simp only [hF, hx, hn]
-  have h2 : ∀ θ : ℝ, ∫⁻ r in Ioi (0 : ℝ),
-        ENNReal.ofReal r * F (r * Complex.exp (θ * Complex.I)) =
-      h (Complex.exp (θ * Complex.I)) *
-        ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal r * chi (r ^ 2) := by
-    intro θ
-    have hcm : Measurable fun r : ℝ ↦ ENNReal.ofReal r * chi (r ^ 2) :=
-      measurable_id.ennreal_ofReal.mul (measurable_chi.comp (measurable_id.pow_const 2))
-    rw [← lintegral_const_mul _ hcm]
-    refine setLIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
+  have h2 : ∀ r ∈ Ioi (0 : ℝ), ENNReal.ofReal r * ∫⁻ θ in Ioc 0 (2 * Real.pi),
+        F (circleMap 0 r θ) =
+      ENNReal.ofReal r * chi (r ^ 2) *
+        ∫⁻ θ in Ioc 0 (2 * Real.pi), h (circleMap 0 1 θ) := by
+    intro r hr
     have hr0 : (0 : ℝ) < r := hr
-    have hn : ‖(r : ℂ) * Complex.exp (θ * Complex.I)‖ = r := by
-      rw [norm_mul, Complex.norm_exp_ofReal_mul_I, mul_one, Complex.norm_of_nonneg hr0.le]
-    have hu : r⁻¹ • ((r : ℂ) * Complex.exp (θ * Complex.I)) = Complex.exp (θ * Complex.I) := by
-      rw [← Complex.real_smul, inv_smul_smul₀ hr0.ne']
+    have hm : Measurable fun θ ↦ h (circleMap 0 1 θ) := by fun_prop
+    rw [mul_assoc, ← lintegral_const_mul _ hm]
+    congr 1
+    refine lintegral_congr fun θ ↦ ?_
+    have hn : ‖circleMap 0 r θ‖ = r := by rw [norm_circleMap_zero, abs_of_pos hr0]
+    have hu : r⁻¹ • circleMap 0 r θ = circleMap 0 1 θ := by
+      rw [circleMap_zero, circleMap_zero, Complex.ofReal_one, one_mul, ← Complex.real_smul,
+        inv_smul_smul₀ hr0.ne']
     simp only [hF, hn, hu]
     ring
-  rw [h1, lintegral_polar F hFm, lintegral_congr h2, lintegral_circleMeasure hh,
-    lintegral_mul_const _ (by exact hh.comp (by fun_prop))]
-  rw [mul_mul_mul_comm, ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.2 (by positivity)).ne'
-    ENNReal.ofReal_ne_top, one_mul]
+  have hcm : Measurable fun r : ℝ ↦ ENNReal.ofReal r * chi (r ^ 2) :=
+    measurable_id.ennreal_ofReal.mul (measurable_chi.comp (measurable_id.pow_const 2))
+  rw [h1, AnalysisToolkit.lintegral_eq_lintegral_circleMap 0 hFm,
+    setLIntegral_congr_fun measurableSet_Ioi h2, lintegral_mul_const _ hcm,
+    lintegral_circleMeasure hh, mul_mul_mul_comm, ENNReal.inv_mul_cancel
+      (ENNReal.ofReal_pos.2 (by positivity)).ne' ENNReal.ofReal_ne_top, one_mul, mul_comm]
 
-/-- **Lemma 7**. -/
-theorem map_sphereMeasure (m : ℕ) :
-    (sphereMeasure (m + 1)).map (fun x ↦ ((x.val 0 : ℝ) + (x.val 1 : ℝ) * Complex.I : ℂ)) =
-      bergmanMeasure ((m + 2) / 2) := by
-  have hpm : Measurable fun x : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 ↦ proj x.val :=
-    measurable_proj.comp measurable_subtypeVal
-  change (sphereMeasure (m + 1)).map (fun x ↦ proj x.val) = _
-  set ν := (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere with hν
-  have : IsProbabilityMeasure (sphereMeasure (m + 1)) := by
-    have : NeZero ν := ⟨Measure.toSphere_ne_zero _⟩
-    refine ⟨?_⟩
-    rw [sphereMeasure, smul_apply, smul_eq_mul,
-      ENNReal.inv_mul_cancel (Measure.measure_univ_ne_zero.2 this.out) (measure_ne_top _ _)]
-  have : IsProbabilityMeasure ((sphereMeasure (m + 1)).map fun x ↦ proj x.val) :=
-    (Measure.isProbabilityMeasure_map_iff hpm.aemeasurable).2 this
-  have := isProbabilityMeasure_bergmanMeasure ((m + 2) / 2)
-  -- it is enough to prove that the two measures are proportional
-  suffices ∃ c C : ℝ≥0∞, c ≠ 0 ∧ c ≠ ∞ ∧ ∀ h : ℂ → ℝ≥0∞, Measurable h →
-      c * ∫⁻ w, h w ∂(sphereMeasure (m + 1)).map (fun x ↦ proj x.val) =
-        C * ∫⁻ w, h w ∂bergmanMeasure ((m + 2) / 2) by
-    obtain ⟨c, C, hc0, hct, H⟩ := this
-    have hcC : c = C := by simpa using H 1 measurable_one
-    refine Measure.ext_of_lintegral _ fun h hh ↦ ?_
-    have := H h hh
-    rwa [← hcC, ENNReal.mul_right_inj hc0 hct] at this
-  set R := ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (m + 1)) * chi (r ^ 2) with hR
-  have hRm : Measurable fun r : ℝ ↦ ENNReal.ofReal (r ^ (m + 1)) * chi (r ^ 2) :=
+/-- The radial integral of polar coordinates is positive and finite. -/
+private lemma lintegral_Ioi_pow_mul_chi (n : ℕ) :
+    ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ n) * chi (r ^ 2) ≠ 0 ∧
+      ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ n) * chi (r ^ 2) ≠ ∞ := by
+  have hRm : Measurable fun r : ℝ ↦ ENNReal.ofReal (r ^ n) * chi (r ^ 2) :=
     (measurable_id.pow_const _).ennreal_ofReal.mul
       (measurable_chi.comp (measurable_id.pow_const 2))
   have hchi : ∀ r ∈ Ioo (0 : ℝ) 1, chi (r ^ 2) = 1 := fun r hr ↦ by
     rw [chi, indicator_of_mem (show r ^ 2 ∈ Iio (1 : ℝ) by
       rw [mem_Iio]; nlinarith [hr.1, hr.2])]
     rfl
-  have hR0 : R ≠ 0 := by
-    refine (lt_of_lt_of_le ?_ (lintegral_mono_set
+  constructor
+  · refine (lt_of_lt_of_le ?_ (lintegral_mono_set
       (show Ioo (0 : ℝ) 1 ⊆ Ioi 0 from Ioo_subset_Ioi_self))).ne'
     rw [setLIntegral_pos_iff hRm]
     refine lt_of_lt_of_le ?_ (measure_mono (show Ioo (0 : ℝ) 1 ⊆ _ from fun r hr ↦
@@ -428,8 +370,8 @@ theorem map_sphereMeasure (m : ℕ) :
     · simp
     · rw [Function.mem_support, hchi r hr, mul_one]
       exact (ENNReal.ofReal_pos.2 (pow_pos hr.1 _)).ne'
-  have hRt : R ≠ ∞ := by
-    have hle : R ≤ ∫⁻ r in Ioi (0 : ℝ), (Iio (1 : ℝ)).indicator 1 r := by
+  · have hle : ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ n) * chi (r ^ 2) ≤
+        ∫⁻ r in Ioi (0 : ℝ), (Iio (1 : ℝ)).indicator 1 r := by
       refine setLIntegral_mono (measurable_one.indicator measurableSet_Iio) fun r hr ↦ ?_
       have hr0 : (0 : ℝ) < r := hr
       by_cases h1 : r < 1
@@ -441,30 +383,38 @@ theorem map_sphereMeasure (m : ℕ) :
     refine ne_top_of_le_ne_top ?_ hle
     rw [setLIntegral_indicator measurableSet_Iio, inter_comm, Ioi_inter_Iio]
     simp
-  have hν0 : ν univ ≠ 0 := by
-    have : NeZero ν := ⟨Measure.toSphere_ne_zero _⟩
-    exact Measure.measure_univ_ne_zero.2 this.out
-  have hνt : ν univ ≠ ∞ := measure_ne_top _ _
-  have key : ∀ h : ℂ → ℝ≥0∞, Measurable h →
-      ν univ * R * ∫⁻ w, h w ∂(sphereMeasure (m + 1)).map (fun x ↦ proj x.val) =
-        ∫⁻ x : EuclideanSpace ℝ (Fin (m + 2)), h (‖x‖⁻¹ • proj x) * chi (‖x‖ ^ 2) := by
-    intro h hh
-    rw [lintegral_toSphere_eq hh, lintegral_map hh hpm, sphereMeasure, lintegral_smul_measure,
-      ← hν, ← hR, smul_eq_mul, mul_mul_mul_comm, ENNReal.mul_inv_cancel hν0 hνt, one_mul,
-      mul_comm]
-  have hc0 : ν univ * R ≠ 0 := mul_ne_zero hν0 hR0
-  have hct : ν univ * R ≠ ∞ := ENNReal.mul_ne_top hνt hRt
+
+/-- The integral for the image of the sphere measure as an integral over `ℝ^(m+2)`. -/
+private lemma lintegral_map_proj_sphereMeasure (hh : Measurable h) :
+    (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere univ *
+        (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (m + 1)) * chi (r ^ 2)) *
+        ∫⁻ w, h w ∂(sphereMeasure (m + 1)).map (fun x ↦ proj x.val) =
+      ∫⁻ x : EuclideanSpace ℝ (Fin (m + 2)), h (‖x‖⁻¹ • proj x) * chi (‖x‖ ^ 2) := by
+  set ν := (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere with hν
+  have : NeZero ν := ⟨Measure.toSphere_ne_zero _⟩
+  have hpm : Measurable fun x : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 ↦ proj x.val :=
+    measurable_proj.comp measurable_subtypeVal
+  rw [lintegral_toSphere_eq hh, lintegral_map hh hpm, sphereMeasure, lintegral_smul_measure, ← hν,
+    smul_eq_mul,
+    mul_mul_mul_comm, ENNReal.mul_inv_cancel (Measure.measure_univ_ne_zero.2 this.out)
+      (measure_ne_top _ _), one_mul, mul_comm]
+
+/-- The integral over `ℝ^(m+2)` is a multiple of the integral for `m_{(m+2)/2}`. -/
+private lemma exists_lintegral_space_eq_mul (m : ℕ) :
+    ∃ C : ℝ≥0∞, ∀ h : ℂ → ℝ≥0∞, Measurable h →
+      ∫⁻ x : EuclideanSpace ℝ (Fin (m + 2)), h (‖x‖⁻¹ • proj x) * chi (‖x‖ ^ 2) =
+        C * ∫⁻ w, h w ∂bergmanMeasure ((m + 2) / 2) := by
   rcases Nat.eq_zero_or_pos m with rfl | hm
-  · refine ⟨ν univ * R, ENNReal.ofReal (2 * Real.pi) *
-      ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal r * chi (r ^ 2), hc0, hct, fun h hh ↦ ?_⟩
+  · refine ⟨ENNReal.ofReal (2 * Real.pi) *
+      ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal r * chi (r ^ 2), fun h hh ↦ ?_⟩
     have h1 : bergmanMeasure ((((0 : ℕ) : ℝ) + 2) / 2) = circleMeasure := by
       rw [bergmanMeasure, ite_eq_left (by norm_num)]
-    rw [key h hh, h1, lintegral_space_zero hh, mul_comm]
+    rw [h1, lintegral_space_zero hh, mul_comm]
   · have hm' : (0 : ℝ) < m := by exact_mod_cast hm
     set a : ℝ := ((m : ℝ) + 2) / 2 with ha
     set I := ∫⁻ v : EuclideanSpace ℝ (Fin m), ENNReal.ofReal (‖v‖ ^ 2) * chi (‖v‖ ^ 2) with hI
     have hk : (0 : ℝ) < (a - 1) / Real.pi := div_pos (by rw [ha]; linarith) Real.pi_pos
-    refine ⟨ν univ * R, I * ENNReal.ofReal (((a - 1) / Real.pi)⁻¹), hc0, hct, fun h hh ↦ ?_⟩
+    refine ⟨I * ENNReal.ofReal (((a - 1) / Real.pi)⁻¹), fun h hh ↦ ?_⟩
     have h1 : bergmanMeasure a = discMeasure a := by
       rw [bergmanMeasure, ite_eq_right (by rw [ha]; linarith)]
     have h2 : ∫⁻ w, h w ∂discMeasure a = ENNReal.ofReal ((a - 1) / Real.pi) *
@@ -478,8 +428,38 @@ theorem map_sphereMeasure (m : ℕ) :
     have hk1 : ENNReal.ofReal (((a - 1) / Real.pi)⁻¹) * ENNReal.ofReal ((a - 1) / Real.pi) =
         1 := by
       rw [← ENNReal.ofReal_mul (inv_nonneg.2 hk.le), inv_mul_cancel₀ hk.ne', ENNReal.ofReal_one]
-    rw [key h hh, lintegral_space_eq hm hh, h1, h2, ← hI, mul_assoc,
+    rw [lintegral_space_eq hm hh, h1, h2, ← hI, mul_assoc,
       ← mul_assoc (ENNReal.ofReal (((a - 1) / Real.pi)⁻¹)), hk1, one_mul, mul_comm]
+
+/-- **Lemma 7**. -/
+theorem map_sphereMeasure (m : ℕ) :
+    (sphereMeasure (m + 1)).map (fun x ↦ ((x.val 0 : ℝ) + (x.val 1 : ℝ) * Complex.I : ℂ)) =
+      bergmanMeasure ((m + 2) / 2) := by
+  have hpm : Measurable fun x : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 ↦ proj x.val :=
+    measurable_proj.comp measurable_subtypeVal
+  change (sphereMeasure (m + 1)).map (fun x ↦ proj x.val) = _
+  have : IsProbabilityMeasure ((sphereMeasure (m + 1)).map fun x ↦ proj x.val) :=
+    (Measure.isProbabilityMeasure_map_iff hpm.aemeasurable).2 inferInstance
+  have := isProbabilityMeasure_bergmanMeasure ((m + 2) / 2)
+  -- the two measures are proportional
+  set ν := (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere
+  set R := ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (m + 1)) * chi (r ^ 2)
+  have : NeZero ν := ⟨Measure.toSphere_ne_zero _⟩
+  have hc0 : ν univ * R ≠ 0 :=
+    mul_ne_zero (Measure.measure_univ_ne_zero.2 this.out) (lintegral_Ioi_pow_mul_chi _).1
+  have hct : ν univ * R ≠ ∞ :=
+    ENNReal.mul_ne_top (measure_ne_top _ _) (lintegral_Ioi_pow_mul_chi _).2
+  obtain ⟨C, hC⟩ := exists_lintegral_space_eq_mul m
+  have H : ∀ h : ℂ → ℝ≥0∞, Measurable h →
+      ν univ * R * ∫⁻ w, h w ∂(sphereMeasure (m + 1)).map (fun x ↦ proj x.val) =
+        C * ∫⁻ w, h w ∂bergmanMeasure ((m + 2) / 2) := fun h hh ↦
+    (lintegral_map_proj_sphereMeasure hh).trans (hC h hh)
+  -- the constant is determined by the total masses
+  have hcC : ν univ * R = C := by
+    simpa only [Pi.one_apply, lintegral_one, measure_univ, mul_one] using H 1 measurable_one
+  refine Measure.ext_of_lintegral _ fun h hh ↦ ?_
+  have h1 := H h hh
+  rwa [← hcC, ENNReal.mul_right_inj hc0 hct] at h1
 
 end Projection
 

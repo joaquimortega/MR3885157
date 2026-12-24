@@ -59,9 +59,6 @@ theorem polyNorm_polyFun_lt_top (α p : ℝ) (P : MvPolynomial ι ℂ) :
 
 private instance : IsProbabilityMeasure (volume.restrict (Icc (0 : ℝ) 1)) := ⟨by simp⟩
 
-private instance : IsProbabilityMeasure circleMeasure :=
-  bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
-
 /-- The law of the radial and angular variables of the points of the polydisc. -/
 private noncomputable def radialAngular (ι : Type*) : Measure (ι → ℝ × ℂ) :=
   Measure.infinitePi fun _ ↦ (volume.restrict (Icc (0 : ℝ) 1)).prod circleMeasure
@@ -204,7 +201,8 @@ private theorem polyNorm_rpow_sub_le (hp : 0 < p) {f g h : (ι → ℂ) → ℂ}
   have := eLpNorm_rpow_min_add_le hp (hf.sub hg) (hg.sub hh)
   rwa [sub_add_sub_cancel] at this
 
-private theorem polyNorm_sub_comm (f g : (ι → ℂ) → ℂ) :
+/-- Symmetry of the distance. -/
+theorem polyNorm_sub_comm (f g : (ι → ℂ) → ℂ) :
     polyNorm α p (f - g) = polyNorm α p (g - f) :=
   eLpNorm_sub_comm _ _ _ _
 

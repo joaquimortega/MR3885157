@@ -1,5 +1,5 @@
 # M02: contractive inclusions (`Inclusion`)
-The paper proves Theorem 1 with a variational problem. Its existence proof is wrong (W^{1,2} is not compactly embedded in L^s(dμ)). We use `Monotonicity.theorem4_3` (vendored from MR4929479).
+The paper proves Theorem 1 with a variational problem. Its existence proof is wrong (W^{1,2} is not compactly embedded in L^s(dμ)). We use `Monotonicity.theorem4_3` (the comparison theorem of the folder `Monotonicity`).
 
 **Key lemma.** `1 < α ≤ β`, `p > 0`, `f` analytic: `‖f‖_{β,pβ/α} ≤ ‖f‖_{α,p}`. Trivial if the right side is `∞` or `f = 0`. By homogeneity `‖f‖_{α,p} = 1`, i.e. `IsDiscNormalized α p f`. Let `s = β/α ≥ 1`, `G(x) = x^s`:
 convex and continuous on `[0,1]`, `G(0) = 0`. `G(discDensity α p f) = |f|^{ps}(1-|z|²)^{β} = discDensity β (ps) f` on the disc. For `f₀ = discState α p 0`: `discDensity α p f₀ = (1-|z|²)^α`, so the right side of the theorem is
@@ -16,4 +16,4 @@ both have norm `1`; so both sides equal `|C|(1-|ξ|²)^{-α/p}`.
 **Rest.** `carleman`: `(α,β,p,q) = (1,2,1,2)`. `burbea`: `(1,1+n,p,p(1+n))`. `corollary2`: `(k+1,l+1,k+1,l+1)`, `k ≤ l`: `q/β = p/α = 1`. `corollary3`: first part (5); second `(2,n+2,2/(1+n/2),2)`: `q/β = 2/(n+2) = p/α`. `one_lt_alphaZero`: `√17 > 3`.
 
 ## Implementation notes
-The written proof is followed. The key lemma with its case of equality, for a function of norm `1`, is `key_normalized`; equality is used only for `α < β`.
+The proof above is followed. The key lemma with its case of equality, for a function of norm `1`, is `key_normalized`; equality is used only for `α < β`. The two integrals of the comparison theorem are computed by one lemma, because `discState α p 0 = discState β (pβ/α) 0 = 1`.

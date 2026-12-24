@@ -11,6 +11,13 @@ public import ContractiveBergman.Inclusion
 
 /-!
 # The remark after Theorem 6
+
+For `α ≥ 1`, `f ↦ f(r ·)` is a contraction from `A^{2α/(α+1)}_α(𝔻)` to `A²_α(𝔻)` if and only if
+`r² ≤ α / (α + 1)` (`dilation_two_iff`); remark after Theorem 6 of Bayart, Brevig, Haimi,
+Ortega-Cerdà and Perfekt, Trans. Amer. Math. Soc. 371 (2019). The paper prints the inverse
+condition (see item 1.7 of `NOTEBOOK.md`). The proof does not use Theorem 6 in the direction of
+sufficiency: it is the inclusion `A^{2α/(α+1)}_α ⊂ A²_{α+1}` and a comparison of coefficients.
+See `blueprint/M04_Sphere.md`.
 -/
 
 @[expose] public section
@@ -22,7 +29,7 @@ namespace ContractiveBergman
 
 /-- `(α/(α+1))^k (α+k)/α ≤ 1`, in the form `x^k c_{α+1}(k) ≤ c_α(k)` for
 `x ≤ α/(α+1)`. -/
-private theorem pow_mul_binomCoeff_le {α x : ℝ} (hα : 1 ≤ α) (hx0 : 0 ≤ x)
+private lemma pow_mul_binomCoeff_le {α x : ℝ} (hα : 1 ≤ α) (hx0 : 0 ≤ x)
     (hx : x ≤ α / (α + 1)) (k : ℕ) : x ^ k * binomCoeff (α + 1) k ≤ binomCoeff α k := by
   have hα0 : 0 < α := zero_lt_one.trans_le hα
   have hratio : ∀ k : ℕ, binomCoeff (α + 1) k = binomCoeff α k * ((α + k) / α) := by

@@ -64,11 +64,6 @@ theorem polyNorm_add_le (F G : (ι → ℂ) → ℂ) {p : ℝ} (hp : 1 ≤ p) :
     polyNorm 2 p (F + G) ≤ polyNorm 2 p F + polyNorm 2 p G :=
   eLpNorm_add_le (by rwa [ENNReal.one_le_ofReal])
 
-/-- Symmetry of the distance. -/
-theorem polyNorm_sub_comm (p : ℝ) (F G : (ι → ℂ) → ℂ) :
-    polyNorm 2 p (F - G) = polyNorm 2 p (G - F) :=
-  eLpNorm_sub_comm _ _ _ _
-
 /-- The norm of `0`. -/
 theorem polyNorm_zero (p : ℝ) : polyNorm 2 p (0 : (ι → ℂ) → ℂ) = 0 :=
   eLpNorm_zero
@@ -174,39 +169,6 @@ theorem exists_sum_polyFun (Q : ℕ → MvPolynomial ι ℂ)
   rw [polyFun_sum, Pi.sub_apply, Finset.sum_apply]
   exact (hasSum_nat_add_iff' n).2 hz
 
-/-! ### The pairing with a symbol -/
-
-/-- The pairing as a sum over any set containing the support. -/
-theorem symbolPairing_eq_sum (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) {P : MvPolynomial ι ℂ}
-    {s : Finset (ι →₀ ℕ)} (h : P.support ⊆ s) :
-    symbolPairing α ρ P = ∑ κ ∈ s, P.coeff κ * ρ κ / multiCoeff α κ := by
-  refine Finset.sum_subset h fun x _ hx ↦ ?_
-  rw [MvPolynomial.notMem_support_iff.1 hx, zero_mul, zero_div]
-
-/-- `P ↦ ⟨P, φ⟩` as a linear map. -/
-noncomputable def pairingLin (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : MvPolynomial ι ℂ →ₗ[ℂ] ℂ where
-  toFun := symbolPairing α ρ
-  map_add' P Q := by
-    classical
-    rw [symbolPairing_eq_sum α ρ MvPolynomial.support_add,
-      symbolPairing_eq_sum α ρ (Finset.subset_union_left (s₂ := Q.support)),
-      symbolPairing_eq_sum α ρ (Finset.subset_union_right (s₁ := P.support)),
-      ← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl fun κ _ ↦ by
-      rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, add_mul, add_div]
-  map_smul' c P := by
-    rw [symbolPairing_eq_sum α ρ MvPolynomial.support_smul, symbolPairing, RingHom.id_apply,
-      smul_eq_mul, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun κ _ ↦ by
-      rw [AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply, smul_eq_mul, mul_assoc, mul_div_assoc]
-
-/-- The pairing of a monomial. -/
-theorem symbolPairing_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (μ : ι →₀ ℕ) (c : ℂ) :
-    symbolPairing α ρ (MvPolynomial.monomial μ c) = c * ρ μ / multiCoeff α μ := by
-  classical
-  rw [symbolPairing_eq_sum α ρ MvPolynomial.support_monomial_subset, Finset.sum_singleton,
-    MvPolynomial.coeff_monomial, ite_eq_left rfl]
-
 /-! ### Bounds for the coefficients -/
 
 /-- A coefficient is bounded by the norm of `A²_α`. -/
@@ -257,18 +219,6 @@ theorem eq_zero_of_polyNorm_two_eq_zero {P : MvPolynomial ι ℂ}
   · exact absurd h1 ENNReal.ofReal_ne_top
 
 /-! ### The circle and the disc -/
-
-/-- The circle measure is a probability measure. -/
-instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure :=
-  bergmanMeasure_one ▸ isProbabilityMeasure_bergmanMeasure 1
-
-/-- The circle measure is carried by the unit circle. -/
-theorem ae_norm_eq_one_circleMeasure : ∀ᵐ ζ ∂circleMeasure, ‖ζ‖ = 1 := by
-  have hm : Measurable fun θ : UnitAddCircle ↦ (AddCircle.toCircle θ : ℂ) :=
-    (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable
-  rw [circleMeasure, ae_map_iff hm.aemeasurable]
-  · exact Eventually.of_forall fun θ ↦ Circle.norm_coe _
-  · exact measurableSet_eq_fun measurable_norm measurable_const
 
 /-- The integral of a function of `|w|²` against `𝐦₂`: `|w|²` is uniformly distributed on
 `[0, 1]`. -/

@@ -29,6 +29,10 @@ namespace ContractiveBergman
 theorem primeProd_ne_zero (κ : Nat.Primes →₀ ℕ) : primeProd κ ≠ 0 :=
   bijOn_primeProd.mapsTo (mem_univ κ)
 
+/-- `κ ↦ primeProd κ` turns sums into products. -/
+theorem primeProd_add (κ l : Nat.Primes →₀ ℕ) : primeProd (κ + l) = primeProd κ * primeProd l :=
+  Finsupp.prod_add_index' (fun _ ↦ pow_zero _) fun _ ↦ pow_add _
+
 /-- The bijection `κ ↦ primeProd κ - 1` of the exponents onto `ℕ`. -/
 noncomputable def primeProdEquiv : (Nat.Primes →₀ ℕ) ≃ ℕ :=
   Equiv.ofBijective (fun κ ↦ primeProd κ - 1) <| by

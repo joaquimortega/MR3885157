@@ -105,7 +105,7 @@ private theorem enorm_symbolPairing_mul_le_of_le (ρ : (ι →₀ ℕ) → ℂ) 
 private theorem enorm_symbolPairing_mul_le (ρ : (ι →₀ ℕ) → ℂ) (f g : MvPolynomial ι ℂ) :
     ‖symbolPairing 2 ρ (f * g)‖ₑ ≤
       hankelNorm 2 ρ * (polyNorm 2 2 (polyFun f) * polyNorm 2 2 (polyFun g)) := by
-  have h0 : symbolPairing 2 ρ (0 : MvPolynomial ι ℂ) = 0 := (pairingLin 2 ρ).map_zero
+  have h0 : symbolPairing 2 ρ (0 : MvPolynomial ι ℂ) = 0 := (symbolPairingₗ 2 ρ).map_zero
   rcases eq_or_ne f 0 with rfl | hf
   · simp [h0]
   rcases eq_or_ne g 0 with rfl | hg
@@ -126,7 +126,7 @@ private theorem enorm_symbolPairing_mul_le (ρ : (ι →₀ ℕ) → ℂ) (f g :
   have h := enorm_symbolPairing_mul_le_of_le ρ hc1 hd1
   have e : symbolPairing 2 ρ (c • f * d • g) = c * d * symbolPairing 2 ρ (f * g) := by
     rw [smul_mul_smul_comm]
-    exact (pairingLin 2 ρ).map_smul (c * d) (f * g)
+    exact (symbolPairingₗ 2 ρ).map_smul (c * d) (f * g)
   have ha : polyNorm 2 2 (polyFun f) ≠ 0 := fun h ↦ hf (eq_zero_of_polyNorm_two_eq_zero h)
   have hb : polyNorm 2 2 (polyFun g) ≠ 0 := fun h ↦ hg (eq_zero_of_polyNorm_two_eq_zero h)
   have ha' := (polyNorm_polyFun_lt_top 2 2 f).ne
@@ -258,7 +258,7 @@ private theorem enorm_symbolPairing_sum_le (ρ : (ι →₀ ℕ) → ℂ) (s : F
     ‖symbolPairing 2 ρ (∑ k ∈ s, G k * H k)‖ₑ ≤
       hankelNorm 2 ρ * ∑ k ∈ s, polyNorm 2 2 (polyFun (G k)) * polyNorm 2 2 (polyFun (H k)) := by
   have e : symbolPairing 2 ρ (∑ k ∈ s, G k * H k) = ∑ k ∈ s, symbolPairing 2 ρ (G k * H k) :=
-    map_sum (pairingLin 2 ρ) _ _
+    map_sum (symbolPairingₗ 2 ρ) _ _
   rw [e, Finset.mul_sum]
   exact (eNorm_sum_le _ _).trans
     (Finset.sum_le_sum fun k _ ↦ enorm_symbolPairing_mul_le ρ (G k) (H k))
@@ -472,7 +472,7 @@ private theorem enorm_symbolPairing_le_weakNorm {ρ : (ι →₀ ℕ) → ℂ} (
       have e : symbolPairing 2 ρ (dil (t r) (R N)) - symbolPairing 2 ρ (dil (t r) P) =
           symbolPairing 2 ρ (dil (t r) (R N - P)) := by
         rw [map_sub]
-        exact (map_sub (pairingLin 2 ρ) _ _).symm
+        exact (map_sub (symbolPairingₗ 2 ρ) _ _).symm
       simp only [e]
       exact hCb _
     refine enorm_le_of_tendsto_pairing hρ hlim fun N ↦ ?_
@@ -655,7 +655,7 @@ private theorem exists_linearMap_norm_le_seminorm {V : Type*} [AddCommGroup V] [
 private theorem exists_symbol (L : MvPolynomial ι ℂ →ₗ[ℂ] ℂ) :
     ∃ ρ : (ι →₀ ℕ) → ℂ, ∀ P, symbolPairing 2 ρ P = L P := by
   refine ⟨fun κ ↦ multiCoeff 2 κ * L (MvPolynomial.monomial κ 1), fun P ↦ ?_⟩
-  suffices h : pairingLin 2 (fun κ ↦ multiCoeff 2 κ * L (MvPolynomial.monomial κ 1)) = L from
+  suffices h : symbolPairingₗ 2 (fun κ ↦ multiCoeff 2 κ * L (MvPolynomial.monomial κ 1)) = L from
     LinearMap.congr_fun h P
   refine MvPolynomial.linearMap_ext fun κ ↦ LinearMap.ext_ring ?_
   change symbolPairing 2 _ (MvPolynomial.monomial κ 1) = L (MvPolynomial.monomial κ 1)
@@ -759,7 +759,7 @@ private theorem exists_forall_enorm_symbolPairing_le
           ‖symbolPairing 2 ρ P‖ₑ) p.val p.property)
   refine ⟨ENNReal.ofReal K, ENNReal.ofReal_ne_top, fun ρ hρ P hP ↦ ?_⟩
   let M : MvPolynomial ι ℂ →ₗ[ℂ] MvPolynomial ι ℂ →ₗ[ℂ] ℂ :=
-    (LinearMap.mul ℂ (MvPolynomial ι ℂ)).compr₂ (pairingLin 2 ρ)
+    (LinearMap.mul ℂ (MvPolynomial ι ℂ)).compr₂ (symbolPairingₗ 2 ρ)
   have hM (x y : V) : ‖M.compl₁₂ e.symm.toLinearMap e.symm.toLinearMap x y‖ ≤ 1 * ‖x‖ * ‖y‖ := by
     obtain ⟨f, rfl⟩ := e.surjective x
     obtain ⟨g, rfl⟩ := e.surjective y

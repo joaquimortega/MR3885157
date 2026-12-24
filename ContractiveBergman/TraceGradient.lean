@@ -6,76 +6,28 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import Mathlib
+public import TauCeti.Analysis.InnerProductSpace.Laplacian.Basic
 
 /-!
-# The Laplacian in coordinates
+# The chain and product rules for the Laplacian
 
-The trace of `D(∇v)` is `Δv` (used with the divergence theorem in Lemmas 4 and 7 and Theorem 6),
-and the chain and product rules for the Laplacian.
+For real functions on a finite-dimensional real inner product space:
+`Δ (g ∘ v) = g''(v) |∇v|² + g'(v) Δv` and `Δ (v w) = v Δw + w Δv + 2 ∇v · ∇w`.
+They are used in the proofs of Lemma 4 and Theorem 6 of Bayart, Brevig, Haimi, Ortega-Cerdà and
+Perfekt, Trans. Amer. Math. Soc. 371 (2019). Both are computed in an orthonormal basis.
 -/
 
 @[expose] public section
 
 open InnerProductSpace Filter
-open scoped Topology Gradient RealInnerProductSpace
+open scoped Topology
 
 namespace ContractiveBergman
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   {ι : Type*} [Fintype ι] {v w : E → ℝ} {x : E}
 
-/-- The squared norm of a linear form in an orthonormal basis. -/
-theorem sum_sq_apply_orthonormalBasis (b : OrthonormalBasis ι ℝ E) (L : E →L[ℝ] ℝ) :
-    ∑ i, L (b i) ^ 2 = ‖L‖ ^ 2 := by
-  have h := b.sum_sq_inner_right ((toDual ℝ E).symm L)
-  rw [LinearIsometryEquiv.norm_map] at h
-  rw [← h]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  rw [real_inner_comm, toDual_symm_apply]
-
-/-- The Laplacian as a sum of second derivatives. -/
-theorem laplacian_eq_sum_fderiv_fderiv (b : OrthonormalBasis ι ℝ E) (v : E → ℝ) (x : E) :
-    Laplacian.laplacian v x = ∑ i, fderiv ℝ (fderiv ℝ v) x (b i) (b i) := by
-  rw [laplacian_eq_iteratedFDeriv_orthonormalBasis v b]
-  simp [iteratedFDeriv_two_apply]
-
-/-- The Riesz isomorphism of a real inner product space as a real continuous linear map. -/
-noncomputable def dualToVec (E : Type*) [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [CompleteSpace E] :
-    StrongDual ℝ E →L[ℝ] E :=
-  LinearMap.mkContinuous
-    { toFun := (toDual ℝ E).symm
-      map_add' := fun a b ↦ map_add _ a b
-      map_smul' := fun c a ↦ by simp } 1 fun a ↦ by simp
-
-omit [FiniteDimensional ℝ E] in
-theorem gradient_eq_dualToVec_comp [CompleteSpace E] (v : E → ℝ) :
-    ∇ v = dualToVec E ∘ fderiv ℝ v := rfl
-
-/-- The trace of `D(∇v)` is `Δv`. -/
-theorem trace_fderiv_gradient (hv : ContDiffAt ℝ 2 v x) :
-    LinearMap.trace ℝ E (fderiv ℝ (∇ v) x : E →ₗ[ℝ] E) = Laplacian.laplacian v x := by
-  have h2 : DifferentiableAt ℝ (fderiv ℝ v) x :=
-    (hv.fderiv_right (m := 1) (by norm_num)).differentiableAt one_ne_zero
-  have hgr : fderiv ℝ (∇ v) x = (dualToVec E).comp (fderiv ℝ (fderiv ℝ v) x) := by
-    rw [gradient_eq_dualToVec_comp, fderiv_comp x (dualToVec E).differentiableAt h2,
-      (dualToVec E).fderiv]
-  rw [laplacian_eq_sum_fderiv_fderiv (stdOrthonormalBasis ℝ E),
-    LinearMap.trace_eq_sum_inner _ (stdOrthonormalBasis ℝ E)]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  rw [hgr, real_inner_comm]
-  exact toDual_symm_apply
-
-/-- The inner product with the gradient is the derivative. -/
-theorem inner_gradient_eq_fderiv (v : E → ℝ) (x y : E) : ⟪∇ v x, y⟫ = fderiv ℝ v x y := by
-  rw [gradient, toDual_symm_apply]
-
-/-- The gradient of a `C²` function is `C¹`. -/
-theorem contDiffAt_gradient (hv : ContDiffAt ℝ 2 v x) : ContDiffAt ℝ 1 (∇ v) x := by
-  rw [gradient_eq_dualToVec_comp]
-  exact (dualToVec E).contDiff.contDiffAt.comp x (hv.fderiv_right (by norm_num))
-
-/-- Chain rule for the Laplacian. -/
+/-- Chain rule for the Laplacian: `Δ (g ∘ v) = g''(v) |∇v|² + g'(v) Δv`. -/
 theorem laplacian_comp_real {g : ℝ → ℝ} (hg : ContDiffAt ℝ 2 g (v x)) (hv : ContDiffAt ℝ 2 v x) :
     Laplacian.laplacian (fun y ↦ g (v y)) x =
       deriv (deriv g) (v x) * ‖fderiv ℝ v x‖ ^ 2 + deriv g (v x) * Laplacian.laplacian v x := by
@@ -96,15 +48,16 @@ theorem laplacian_comp_real {g : ℝ → ℝ} (hg : ContDiffAt ℝ 2 g (v x)) (h
   have hd2 : HasFDerivAt (fderiv ℝ v) (fderiv ℝ (fderiv ℝ v) x) x :=
     ((hv.fderiv_right (m := 1) (by norm_num)).differentiableAt one_ne_zero).hasFDerivAt
   have hd : HasFDerivAt (fun y ↦ deriv g (v y) • fderiv ℝ v y) _ x := hd1.smul hd2
-  rw [laplacian_eq_sum_fderiv_fderiv b, laplacian_eq_sum_fderiv_fderiv b,
-    ← sum_sq_apply_orthonormalBasis b, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  simp only [TauCeti.laplacian_eq_sum_fderiv_fderiv_orthonormalBasis b]
+  rw [b.norm_dual, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [hev.fderiv_eq, hd.fderiv]
   simp only [add_apply, FunLike.coe_smul, Pi.smul_apply,
     ContinuousLinearMap.smulRight_apply, smul_eq_mul]
   ring
 
-/-- Product rule for the Laplacian. -/
+/-- Product rule for the Laplacian: `Δ (v w) = v Δw + w Δv + 2 ∇v · ∇w`, the last product in any
+orthonormal basis. -/
 theorem laplacian_mul_real (b : OrthonormalBasis ι ℝ E) (hv : ContDiffAt ℝ 2 v x)
     (hw : ContDiffAt ℝ 2 w x) :
     Laplacian.laplacian (fun y ↦ v y * w y) x =
@@ -122,9 +75,9 @@ theorem laplacian_mul_real (b : OrthonormalBasis ι ℝ E) (hv : ContDiffAt ℝ 
     ((hw.fderiv_right (m := 1) (by norm_num)).differentiableAt one_ne_zero).hasFDerivAt
   have hd : HasFDerivAt (fun y ↦ v y • fderiv ℝ w y + w y • fderiv ℝ v y) _ x :=
     (hdv.smul hdw2).add (hdw.smul hdv2)
-  rw [laplacian_eq_sum_fderiv_fderiv b, laplacian_eq_sum_fderiv_fderiv b,
-    laplacian_eq_sum_fderiv_fderiv b, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum,
-    ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  simp only [TauCeti.laplacian_eq_sum_fderiv_fderiv_orthonormalBasis b]
+  rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib,
+    ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [hev.fderiv_eq, hd.fderiv]
   simp only [add_apply, FunLike.coe_smul, Pi.smul_apply,

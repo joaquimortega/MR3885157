@@ -315,8 +315,8 @@ theorem theorem16 {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ 
       exact primeProd_ne_zero l
     rw [Finset.sum_image (bijOn_primeProd.injOn.mono (subset_univ _))] at h
     simpa only [divisorFun_primeProd] using h
-  rw [symbolPairing_eq_sum 2 hilbertSymbol P Finset.Subset.rfl]
-  simp only [hilbertSymbol_div]
+  rw [symbolPairing]
+  simp only [mul_div_assoc, hilbertSymbol_div]
   refine (norm_sum_le _ _).trans ?_
   have e : ∀ κ ∈ P.support, ‖P.coeff κ * (hilbertKernel (primeProd κ) : ℂ)‖ =
       (‖P.coeff κ‖ / √(multiCoeff β κ)) *

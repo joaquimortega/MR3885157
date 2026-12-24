@@ -10,6 +10,10 @@ public import ContractiveBergman.OneVar
 
 /-!
 # The coefficients `c_α(κ)` in several variables
+
+`c_α(κ) = ∏ᵢ c_α(κᵢ)` for a finitely supported multi-index `κ` (Bayart, Brevig, Haimi,
+Ortega-Cerdà and Perfekt, Trans. Amer. Math. Soc. 371 (2019), §3): positivity, the case `α = 1`,
+the convolution formula `c_α * c_β = c_{α+β}` and the inequality `c_4 ≤ c_2³`.
 -/
 
 @[expose] public section
@@ -19,13 +23,12 @@ namespace ContractiveBergman
 variable {ι : Type*} {α : ℝ}
 
 /-- The coefficients `c_α(κ)` are positive. -/
-theorem multiCoeff_pos (hα : 0 < α) (κ : ι →₀ ℕ) : 0 < multiCoeff α κ := by
-  exact Finset.prod_pos fun _ _ ↦ binomCoeff_pos hα _
+theorem multiCoeff_pos (hα : 0 < α) (κ : ι →₀ ℕ) : 0 < multiCoeff α κ :=
+  Finset.prod_pos fun _ _ ↦ binomCoeff_pos hα _
 
 /-- On the torus all the coefficients are `1`. -/
-theorem multiCoeff_one (κ : ι →₀ ℕ) : multiCoeff 1 κ = 1 := by
-  exact Finset.prod_eq_one fun i _ ↦ by
-    refine Finset.prod_eq_one fun j _ ↦ ?_
+theorem multiCoeff_one (κ : ι →₀ ℕ) : multiCoeff 1 κ = 1 :=
+  Finset.prod_eq_one fun _ _ ↦ Finset.prod_eq_one fun j _ ↦ by
     rw [add_comm]
     exact div_self (by positivity)
 

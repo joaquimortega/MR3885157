@@ -33,31 +33,14 @@ section Pairing
 
 variable {ι : Type*}
 
-/-- The pairing with a symbol as a sum over any set containing the support. -/
-theorem symbolPairing_eq_sum (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (P : MvPolynomial ι ℂ)
-    {s : Finset (ι →₀ ℕ)} (hs : P.support ⊆ s) :
-    symbolPairing α ρ P = ∑ κ ∈ s, P.coeff κ * (ρ κ / multiCoeff α κ) := by
-  rw [symbolPairing, ← Finset.sum_subset hs fun κ _ h ↦ by
-    rw [MvPolynomial.notMem_support_iff.1 h, zero_mul]]
-  exact Finset.sum_congr rfl fun κ _ ↦ mul_div_assoc _ _ _
-
-/-- The pairing with a symbol as a linear map. -/
-noncomputable def symbolPairingₗ (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) : MvPolynomial ι ℂ →ₗ[ℂ] ℂ :=
-  (MvPolynomial.basisMonomials ι ℂ).constr ℂ fun κ ↦ ρ κ / multiCoeff α κ
-
 /-- The value of `symbolPairingₗ` on a monomial. -/
 theorem symbolPairingₗ_monomial (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (κ : ι →₀ ℕ) (c : ℂ) :
-    symbolPairingₗ α ρ (MvPolynomial.monomial κ c) = c * (ρ κ / multiCoeff α κ) := by
-  have h : MvPolynomial.monomial κ c = c • MvPolynomial.basisMonomials ι ℂ κ := by
-    rw [MvPolynomial.coe_basisMonomials, MvPolynomial.smul_monomial, smul_eq_mul, mul_one]
-  rw [h, map_smul, symbolPairingₗ, Module.Basis.constr_basis, smul_eq_mul]
+    symbolPairingₗ α ρ (MvPolynomial.monomial κ c) = c * (ρ κ / multiCoeff α κ) :=
+  (symbolPairing_monomial α ρ κ c).trans (mul_div_assoc _ _ _)
 
 /-- `symbolPairingₗ` is the pairing with the symbol. -/
 theorem symbolPairingₗ_apply (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (P : MvPolynomial ι ℂ) :
-    symbolPairingₗ α ρ P = symbolPairing α ρ P := by
-  conv_lhs => rw [P.as_sum]
-  rw [map_sum, symbolPairing_eq_sum α ρ P Finset.Subset.rfl]
-  exact Finset.sum_congr rfl fun κ _ ↦ symbolPairingₗ_monomial _ _ _ _
+    symbolPairingₗ α ρ P = symbolPairing α ρ P := rfl
 
 /-- The matrix of the Hankel form in the basis of the monomials. -/
 theorem symbolPairing_mul_eq_sum (α : ℝ) (ρ : (ι →₀ ℕ) → ℂ) (f g : MvPolynomial ι ℂ) :
@@ -88,10 +71,6 @@ theorem sum_norm_coeff_sq_div_le {α : ℝ} (hα : 1 ≤ α) (P : MvPolynomial �
 end Pairing
 
 /-! ### The symbol of the Hilbert type form -/
-
-/-- `κ ↦ primeProd κ` turns sums into products. -/
-theorem primeProd_add (κ l : Nat.Primes →₀ ℕ) : primeProd (κ + l) = primeProd κ * primeProd l :=
-  Finsupp.prod_add_index' (fun _ ↦ pow_zero _) fun _ ↦ pow_add _
 
 /-- `primeProd 0 = 1`. -/
 theorem primeProd_zero : primeProd 0 = 1 := Finsupp.prod_zero_index

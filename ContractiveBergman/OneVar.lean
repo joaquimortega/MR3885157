@@ -14,7 +14,19 @@ public import TauCeti.Analysis.Complex.Poisson.InverseSquare
 /-!
 # Bergman spaces of the disc: basic facts
 
-See `blueprint/M01_OneVar.md`.
+The basic properties of the measures `m_α` and of the norms of `A^p_α(𝔻)` used in F. Bayart,
+O. F. Brevig, A. Haimi, J. Ortega-Cerdà, K.-M. Perfekt, *Contractive inequalities for Bergman
+spaces and multiplicative Hankel forms*, Trans. Amer. Math. Soc. 371 (2019), 681–707, §1.
+
+* The circle means `∫ |f(sζ)|^p dm₁(ζ)` increase with `s` (maximum principle for the mean over
+  the rotations, which is subharmonic).
+* `m_α` is the law of `ρ_α(x) ζ`, `x` uniform in `[0, 1]`, `ζ` uniform in the circle, where
+  `ρ_α(x) = √(1 - x^{1/(α-1)})` (`ρ_α = 1` for `α ≤ 1`). This formula gives the monotonicity and
+  the continuity of the norm in `α`.
+* The binomial coefficients `c_α(j)` and the formula for the norm of `A²_α(𝔻)` (Parseval).
+* The sharp pointwise estimate, from the comparison theorem of the folder `Monotonicity`.
+
+The proofs follow `blueprint/M01_OneVar.md`.
 -/
 
 @[expose] public noncomputable section
@@ -25,6 +37,27 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 namespace ContractiveBergman
 
 variable {α β p r : ℝ} {f : ℂ → ℂ}
+
+/-! ### General facts -/
+
+/-- `0 < 1 - ‖w‖²` for a point `w` of the open unit ball. -/
+theorem one_sub_sq_norm_pos {E : Type*} [SeminormedAddGroup E] {w : E} (hw : ‖w‖ < 1) :
+    0 < 1 - ‖w‖ ^ 2 :=
+  sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
+
+/-- A dilation of ratio `r ∈ [0, 1)` maps the closed unit disc into the open one. -/
+theorem mapsTo_mul_closedBall {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
+    MapsTo (fun w : ℂ ↦ (r : ℂ) * w) (closedBall 0 1) (ball 0 1) := by
+  intro w hw
+  rw [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg hr.1]
+  exact (mul_le_of_le_one_right hr.1 (mem_closedBall_zero_iff.1 hw)).trans_lt hr.2
+
+/-- The `L^p` norm for a finite positive exponent as a lower integral. -/
+theorem eLpNorm_ofReal_eq_lintegral {X E : Type*} [MeasurableSpace X] [NormedAddCommGroup E]
+    {μ : Measure X} {g : X → E} (hp : 0 < p) (hg : AEStronglyMeasurable g μ) :
+    eLpNorm g (ENNReal.ofReal p) μ = (∫⁻ x, ‖g x‖ₑ ^ p ∂μ) ^ (1 / p) := by
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (ENNReal.ofReal_pos.2 hp).ne'
+    ENNReal.ofReal_ne_top hg, ENNReal.toReal_ofReal hp.le]
 
 /-! ### Circle means -/
 
@@ -192,14 +225,19 @@ private lemma measurable_toCircleC :
     Measurable fun θ : UnitAddCircle ↦ (AddCircle.toCircle θ : ℂ) :=
   (continuous_subtypeVal.comp AddCircle.continuous_toCircle).measurable
 
-private instance : IsProbabilityMeasure circleMeasure :=
+/-- The circle measure is a probability measure. -/
+instance isProbabilityMeasure_circleMeasure : IsProbabilityMeasure circleMeasure :=
   ⟨by rw [circleMeasure, Measure.map_apply measurable_toCircleC MeasurableSet.univ,
     preimage_univ, measure_univ]⟩
 
-private lemma ae_norm_circleMeasure : ∀ᵐ z ∂circleMeasure, ‖z‖ = 1 := by
+/-- The circle measure is carried by the unit circle. -/
+theorem ae_norm_eq_one_circleMeasure : ∀ᵐ z ∂circleMeasure, ‖z‖ = 1 := by
   refine (ae_map_iff measurable_toCircleC.aemeasurable ?_).2
     (Eventually.of_forall fun θ ↦ Circle.norm_coe _)
   exact measurableSet_eq_fun measurable_norm measurable_const
+
+/-- For `α = 1` the measure `m_α` is the normalized arc length of the circle. -/
+theorem bergmanMeasure_one : bergmanMeasure 1 = circleMeasure := ite_eq_left le_rfl
 
 private lemma toCircle_coe_eq (x : ℝ) :
     (AddCircle.toCircle (x : UnitAddCircle) : ℂ) = circleMap 0 1 (2 * Real.pi * x) := by
@@ -212,7 +250,7 @@ private lemma integral_circleMeasure {g : ℂ → ℝ} (hg : ContinuousOn g (sph
   have hae : AEStronglyMeasurable g circleMeasure := by
     have : circleMeasure.restrict (sphere 0 1) = circleMeasure :=
       Measure.restrict_eq_self_of_ae_mem
-        (ae_norm_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
+        (ae_norm_eq_one_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
     rw [← this]
     exact hg.aestronglyMeasurable isClosed_sphere.measurableSet
   have hv : (AddCircle.haarAddCircle : Measure UnitAddCircle) = volume := by
@@ -224,7 +262,8 @@ private lemma integral_circleMeasure {g : ℂ → ℝ} (hg : ContinuousOn g (sph
   rw [intervalIntegral.integral_comp_mul_left (fun θ ↦ g (circleMap 0 1 θ))
     Real.two_pi_pos.ne', mul_zero, mul_one, smul_eq_mul]
 
-private lemma lintegral_circleMeasure {g : ℂ → ℝ≥0∞} (hg : Measurable g) :
+/-- The lower integral for the normalized measure of the circle as an integral over the angle. -/
+theorem lintegral_circleMeasure {g : ℂ → ℝ≥0∞} (hg : Measurable g) :
     ∫⁻ z, g z ∂circleMeasure = (ENNReal.ofReal (2 * Real.pi))⁻¹ *
       ∫⁻ θ in Ioc 0 (2 * Real.pi), g (circleMap 0 1 θ) := by
   have hv : (AddCircle.haarAddCircle : Measure UnitAddCircle) = volume := by
@@ -258,7 +297,7 @@ private lemma circMean_eq_ofReal (hp : 0 < p) {s : ℝ} (hs : 0 ≤ s)
       Complex.norm_real, Real.norm_of_nonneg hs]
   have hae : circleMeasure.restrict (sphere 0 1) = circleMeasure :=
     Measure.restrict_eq_self_of_ae_mem
-      (ae_norm_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
+      (ae_norm_eq_one_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
   have hi : Integrable (fun ζ : ℂ ↦ ‖f (s * ζ)‖ ^ p) circleMeasure := by
     rw [← hae]
     exact hg.integrableOn_compact (isCompact_sphere _ _)
@@ -419,7 +458,7 @@ instance isProbabilityMeasure_bergmanMeasure (α : ℝ) : IsProbabilityMeasure (
 theorem ae_norm_le_one_bergmanMeasure (α : ℝ) : ∀ᵐ z ∂bergmanMeasure α, ‖z‖ ≤ 1 := by
   unfold bergmanMeasure
   split_ifs with hα
-  · exact ae_norm_circleMeasure.mono fun z hz ↦ hz.le
+  · exact ae_norm_eq_one_circleMeasure.mono fun z hz ↦ hz.le
   refine (withDensity_absolutelyContinuous _ _).ae_le ?_
   filter_upwards [ae_restrict_mem measurableSet_ball] with z hz
   exact (mem_ball_zero_iff.1 hz).le
@@ -450,19 +489,14 @@ private lemma lintegral_bergmanMeasure (α : ℝ) {F : ℂ → ℝ≥0∞}
     lintegral_prod _ (by exact hF.comp_measurable hm)]
   simp only [rad, ite_eq_right hα.not_ge]
 
-private lemma aestronglyMeasurable_bergmanMeasure {g : ℂ → ℂ}
+/-- A function which is continuous in the closed disc is measurable for `m_α`. -/
+theorem aestronglyMeasurable_bergmanMeasure {g : ℂ → ℂ}
     (hg : ContinuousOn g (closedBall 0 1)) : AEStronglyMeasurable g (bergmanMeasure α) := by
   have : (bergmanMeasure α).restrict (closedBall 0 1) = bergmanMeasure α :=
     Measure.restrict_eq_self_of_ae_mem
       ((ae_norm_le_one_bergmanMeasure α).mono fun z hz ↦ mem_closedBall_zero_iff.2 hz)
   rw [← this]
   exact hg.aestronglyMeasurable isClosed_closedBall.measurableSet
-
-private lemma mapsTo_mul_closedBall {r : ℝ} (hr : r ∈ Ico (0 : ℝ) 1) :
-    MapsTo (fun w : ℂ ↦ (r : ℂ) * w) (closedBall 0 1) (ball 0 1) := by
-  intro w hw
-  rw [mem_ball_zero_iff, norm_mul, Complex.norm_real, Real.norm_of_nonneg hr.1]
-  exact (mul_le_of_le_one_right hr.1 (mem_closedBall_zero_iff.1 hw)).trans_lt hr.2
 
 private lemma continuousOn_dilation (hf : DifferentiableOn ℂ f (ball 0 1)) {r : ℝ}
     (hr : r ∈ Ico (0 : ℝ) 1) : ContinuousOn (fun w ↦ f (r * w)) (closedBall 0 1) :=
@@ -474,12 +508,6 @@ private lemma differentiableOn_dilation (hf : DifferentiableOn ℂ f (ball 0 1))
   rw [mem_ball_zero_iff] at hw ⊢
   rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hr.1]
   exact (mul_le_of_le_one_left (norm_nonneg _) hr.2).trans_lt hw
-
-private lemma eLpNorm_ofReal_eq {X : Type*} [MeasurableSpace X] {μ : Measure X} {g : X → ℂ}
-    (hp : 0 < p) (hg : AEStronglyMeasurable g μ) :
-    eLpNorm g (ENNReal.ofReal p) μ = (∫⁻ x, ‖g x‖ₑ ^ p ∂μ) ^ (1 / p) := by
-  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (ENNReal.ofReal_pos.2 hp).ne'
-    ENNReal.ofReal_ne_top hg, ENNReal.toReal_ofReal hp.le]
 
 private lemma lintegral_dilation (hf : DifferentiableOn ℂ f (ball 0 1)) {r : ℝ}
     (hr : r ∈ Ico (0 : ℝ) 1) :
@@ -496,25 +524,9 @@ private lemma bergmanNorm_eq_iSup (hp : 0 < p) (hf : DifferentiableOn ℂ f (bal
       (∫⁻ x in Icc (0 : ℝ) 1, circMean p f (r * rad α x)) ^ (1 / p) := by
   refine iSup_congr fun r ↦ iSup_congr fun hr ↦ ?_
   have hr' : r ∈ Ico (0 : ℝ) 1 := Ioo_subset_Ico_self hr
-  rw [eLpNorm_ofReal_eq hp
+  rw [eLpNorm_ofReal_eq_lintegral hp
     (aestronglyMeasurable_bergmanMeasure (continuousOn_dilation hf hr')),
     lintegral_dilation hf hr']
-
-private lemma tendsto_dilation_radius :
-    (∀ k : ℕ, 1 - 1 / ((k : ℝ) + 2) ∈ Ioo (0 : ℝ) 1) ∧
-      Tendsto (fun k : ℕ ↦ 1 - 1 / ((k : ℝ) + 2)) atTop (𝓝 1) := by
-  refine ⟨fun k ↦ ?_, ?_⟩
-  · have h1 : (0 : ℝ) < 1 / ((k : ℝ) + 2) := by positivity
-    have h2 : 1 / ((k : ℝ) + 2) < 1 := by
-      rw [div_lt_one (by positivity)]
-      have := k.cast_nonneg (α := ℝ)
-      linarith
-    constructor <;> linarith
-  · have h := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).comp (tendsto_add_atTop_nat 1)
-    have h' : Tendsto (fun k : ℕ ↦ 1 / ((k : ℝ) + 2)) atTop (𝓝 0) := by
-      refine h.congr fun k ↦ ?_
-      simp only [Function.comp_apply, Nat.cast_add, Nat.cast_one, add_assoc, one_add_one_eq_two]
-    simpa using h'.const_sub 1
 
 private lemma bergmanNorm_eq_eLpNorm_of (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
     (hm : AEStronglyMeasurable f (bergmanMeasure α))
@@ -526,12 +538,11 @@ private lemma bergmanNorm_eq_eLpNorm_of (hp : 0 < p) (hf : DifferentiableOn ℂ 
   have hF : AEMeasurable (fun z ↦ ‖f z‖ₑ ^ p) (bergmanMeasure α) := hm.eNorm.pow_const p
   refine le_antisymm (iSup₂_le fun r hr ↦ ?_) ?_
   · have hr' : r ∈ Ico (0 : ℝ) 1 := Ioo_subset_Ico_self hr
-    rw [eLpNorm_ofReal_eq hp hm, eLpNorm_ofReal_eq hp
+    rw [eLpNorm_ofReal_eq_lintegral hp hm, eLpNorm_ofReal_eq_lintegral hp
       (aestronglyMeasurable_bergmanMeasure (continuousOn_dilation hf hr')),
       lintegral_dilation hf hr', lintegral_bergmanMeasure α hF]
     exact ENNReal.rpow_le_rpow (lintegral_mono_ae (hmono r hr)) (by positivity)
-  · obtain ⟨hu, hu1⟩ := tendsto_dilation_radius
-    set u : ℕ → ℝ := fun k ↦ 1 - 1 / ((k : ℝ) + 2)
+  · obtain ⟨u, -, hu, hu1⟩ := exists_seq_strictMono_tendsto' (zero_lt_one' ℝ)
     have hmk (k : ℕ) : AEStronglyMeasurable (fun z ↦ f (u k * z)) (bergmanMeasure α) :=
       aestronglyMeasurable_bergmanMeasure
         (continuousOn_dilation hf (Ioo_subset_Ico_self (hu k)))
@@ -540,7 +551,7 @@ private lemma bergmanNorm_eq_eLpNorm_of (hp : 0 < p) (hf : DifferentiableOn ℂ 
       have h : eLpNorm (fun z ↦ f (u k * z)) (ENNReal.ofReal p) (bergmanMeasure α) ≤
           bergmanNorm α p f := le_iSup₂ (f := fun r (_ : r ∈ Ioo (0 : ℝ) 1) ↦
             eLpNorm (fun w ↦ f (r * w)) (ENNReal.ofReal p) (bergmanMeasure α)) (u k) (hu k)
-      rw [eLpNorm_ofReal_eq hp (hmk k), one_div] at h
+      rw [eLpNorm_ofReal_eq_lintegral hp (hmk k), one_div] at h
       exact (ENNReal.rpow_inv_le_iff hp).1 h
     have h : ∫⁻ z, ‖f z‖ₑ ^ p ∂bergmanMeasure α ≤ bergmanNorm α p f ^ p := by
       calc ∫⁻ z, ‖f z‖ₑ ^ p ∂bergmanMeasure α
@@ -552,7 +563,7 @@ private lemma bergmanNorm_eq_eLpNorm_of (hp : 0 < p) (hf : DifferentiableOn ℂ 
             lintegral_liminf_le' fun k ↦ (hmk k).eNorm.pow_const p
         _ ≤ bergmanNorm α p f ^ p :=
             liminf_le_of_frequently_le' (Frequently.of_forall hle)
-    rw [eLpNorm_ofReal_eq hp hm, one_div]
+    rw [eLpNorm_ofReal_eq_lintegral hp hm, one_div]
     exact (ENNReal.rpow_inv_le_iff hp).2 h
 
 /-- For `α > 1` the norm of `A^p_α(𝔻)` is the norm of `L^p(m_α)`. -/
@@ -669,7 +680,7 @@ theorem continuousOn_bergmanNorm (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball
       (aestronglyMeasurable_bergmanMeasure hc).eNorm.pow_const p
     change bergmanNorm a p f = ENNReal.ofReal (∫ x in Ioo (0 : ℝ) 1, g (rad a x)) ^ (1 / p)
     rw [bergmanNorm_eq_of_continuousOn ha hp hf hc,
-      eLpNorm_ofReal_eq hp (aestronglyMeasurable_bergmanMeasure hc),
+      eLpNorm_ofReal_eq_lintegral hp (aestronglyMeasurable_bergmanMeasure hc),
       lintegral_bergmanMeasure a hF, ← restrict_Ioo_eq_restrict_Icc,
       ofReal_integral_eq_lintegral_ofReal (hint a) (Eventually.of_forall fun x ↦ hg0 _)]
     congr 1
@@ -705,7 +716,7 @@ theorem bergmanNorm_rpow_eq_lintegral (hα : 1 < α) (hp : 0 < p)
   have hm : AEStronglyMeasurable f (discMeasure α) :=
     (hf.continuousOn.aestronglyMeasurable measurableSet_ball).mono_ac
       (withDensity_absolutelyContinuous _ _)
-  rw [bergmanNorm_eq_eLpNorm hα hp hf, eLpNorm_ofReal_eq hp hm, ← ENNReal.rpow_mul,
+  rw [bergmanNorm_eq_eLpNorm hα hp hf, eLpNorm_ofReal_eq_lintegral hp hm, ← ENNReal.rpow_mul,
     one_div_mul_cancel hp.ne', ENNReal.rpow_one, discMeasure, Monotonicity.discMeasure,
     lintegral_withDensity_eq_lintegral_mul_non_measurable _ (by fun_prop)
       (Eventually.of_forall fun _ ↦ ENNReal.ofReal_lt_top),
@@ -713,7 +724,7 @@ theorem bergmanNorm_rpow_eq_lintegral (hα : 1 < α) (hp : 0 < p)
       (Eventually.of_forall fun _ ↦ ENNReal.ofReal_lt_top)]
   refine setLIntegral_congr_fun measurableSet_ball fun z hz ↦ ?_
   have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
-  have hZ : 0 < 1 - ‖z‖ ^ 2 := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hz1 two_ne_zero)
+  have hZ : 0 < 1 - ‖z‖ ^ 2 := one_sub_sq_norm_pos hz1
   have h1 : 0 ≤ α - 1 := (sub_pos.2 hα).le
   have hpi := Real.pi_pos
   simp only [Pi.mul_apply]
@@ -736,7 +747,7 @@ theorem isDiscNormalized_iff_bergmanNorm_eq_one (hα : 1 < α) (hp : 0 < p)
     refine (withDensity_absolutelyContinuous _ _).ae_le ?_
     filter_upwards [ae_restrict_mem measurableSet_ball] with z hz
     have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
-    have hZ : 0 < 1 - ‖z‖ ^ 2 := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hz1 two_ne_zero)
+    have hZ : 0 < 1 - ‖z‖ ^ 2 := one_sub_sq_norm_pos hz1
     exact mul_nonneg h1 (mul_nonneg (by positivity) (Real.rpow_nonneg hZ.le _))
   have hm : AEStronglyMeasurable (fun z ↦ (α - 1) * Monotonicity.discDensity α p f z)
       Monotonicity.discMeasure := by
@@ -744,7 +755,7 @@ theorem isDiscNormalized_iff_bergmanNorm_eq_one (hα : 1 < α) (hp : 0 < p)
       (withDensity_absolutelyContinuous _ _)
     refine continuousOn_const.mul ((hf.continuousOn.norm.rpow_const fun _ _ ↦ Or.inr hp.le).mul
       (ContinuousOn.rpow_const (by fun_prop) fun z hz ↦ Or.inl ?_))
-    exact (sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero)).ne'
+    exact (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hz)).ne'
   have hrpow := bergmanNorm_rpow_eq_lintegral hα hp hf
   unfold Monotonicity.IsDiscNormalized
   rw [← integral_const_mul]
@@ -785,6 +796,12 @@ theorem bergmanNorm_antitone (hp : 0 < p) (hα : 1 ≤ α) (hαβ : α ≤ β)
 /-- The coefficients of the binomial series are positive. -/
 theorem binomCoeff_pos (hα : 0 < α) (j : ℕ) : 0 < binomCoeff α j :=
   Finset.prod_pos fun i _ ↦ by positivity
+
+/-- `c_α(j) ≥ 1` for `α ≥ 1`. -/
+theorem one_le_binomCoeff (hα : 1 ≤ α) (j : ℕ) : 1 ≤ binomCoeff α j := by
+  refine Finset.one_le_prod₀ fun i _ ↦ ?_
+  rw [one_le_div (by positivity)]
+  linarith
 
 /-- `H^p(𝔻)` is the limit of `A^p_α(𝔻)` when `α → 1⁺`. -/
 theorem tendsto_bergmanNorm_one (hp : 0 < p) (P : Polynomial ℂ) :
@@ -933,69 +950,52 @@ private lemma lintegral_rad_pow (hα : 1 ≤ α) (j : ℕ) :
   rw [inv_div, ← h2]
   field_simp
 
+private lemma hasFPowerSeriesOnBall_of_hasSum {a : ℕ → ℂ}
+    (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) :
+    HasFPowerSeriesOnBall f (FormalMultilinearSeries.ofScalars ℂ a) 0 1 := by
+  refine ⟨?_, one_pos, fun {y} hy ↦ ?_⟩
+  · refine ENNReal.le_of_forall_nnreal_lt fun r hr ↦ ?_
+    have hr1 : (r : ℝ) < 1 := by exact_mod_cast hr
+    have hmem : ((r : ℝ) : ℂ) ∈ ball (0 : ℂ) 1 := by
+      simpa using hr1
+    refine FormalMultilinearSeries.le_radius_of_tendsto _ (l := 0) ?_
+    have h := (hf _ hmem).summable.tendsto_atTop_zero.norm
+    rw [norm_zero] at h
+    refine h.congr fun n ↦ ?_
+    simp
+  · rw [Metric.mem_eball, edist_zero_right, ← ofReal_norm, ENNReal.ofReal_lt_one] at hy
+    rw [zero_add]
+    refine (hf y (mem_ball_zero_iff.2 hy)).congr_fun fun n ↦ ?_
+    rw [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul]
+
 /-- The sum of a power series which converges in the disc is analytic there. -/
-lemma differentiableOn_of_hasSum {a : ℕ → ℂ}
+theorem differentiableOn_of_hasSum {a : ℕ → ℂ}
     (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) :
     DifferentiableOn ℂ f (ball 0 1) := by
-  have hps : HasFPowerSeriesOnBall f (FormalMultilinearSeries.ofScalars ℂ a) 0 1 := by
-    refine ⟨?_, one_pos, fun {y} hy ↦ ?_⟩
-    · refine ENNReal.le_of_forall_nnreal_lt fun r hr ↦ ?_
-      have hr1 : (r : ℝ) < 1 := by exact_mod_cast hr
-      have hmem : ((r : ℝ) : ℂ) ∈ ball (0 : ℂ) 1 := by
-        simpa using hr1
-      refine FormalMultilinearSeries.le_radius_of_tendsto _ (l := 0) ?_
-      have h := (hf _ hmem).summable.tendsto_atTop_zero.norm
-      rw [norm_zero] at h
-      refine h.congr fun n ↦ ?_
-      simp
-    · rw [Metric.mem_eball, edist_zero_right, ← ofReal_norm, ENNReal.ofReal_lt_one] at hy
-      rw [zero_add]
-      refine (hf y (mem_ball_zero_iff.2 hy)).congr_fun fun n ↦ ?_
-      rw [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul]
-  refine hps.differentiableOn.mono fun y hy ↦ ?_
+  refine (hasFPowerSeriesOnBall_of_hasSum hf).differentiableOn.mono fun y hy ↦ ?_
   rw [Metric.mem_eball, edist_zero_right, ← ofReal_norm, ENNReal.ofReal_lt_one]
   exact mem_ball_zero_iff.1 hy
 
-/-- Parseval's identity on the circle of radius `s < 1`. -/
-private lemma circMean_two_eq_tsum {a : ℕ → ℂ}
+/-- The coefficients of a power series which converges in the disc are absolutely summable on every
+circle of radius `s < 1`. -/
+private lemma summable_norm_mul_pow_of_hasSum {a : ℕ → ℂ}
     (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) {s : ℝ}
-    (hs : s ∈ Ico (0 : ℝ) 1) :
-    circMean 2 f s = ∑' j, ‖a j‖ₑ ^ 2 * ENNReal.ofReal (s ^ (2 * j)) := by
-  obtain ⟨t, hst, ht1⟩ := exists_between hs.2
-  have ht0 : 0 < t := hs.1.trans_lt hst
-  have hmemt : (t : ℂ) ∈ ball (0 : ℂ) 1 := by
-    rwa [mem_ball_zero_iff, Complex.norm_real, Real.norm_of_nonneg ht0.le]
-  -- the coefficients of the series on the circle of radius `s` are summable
-  have hsum : Summable fun j ↦ ‖a j‖ * s ^ j := by
-    obtain ⟨C, hC⟩ := (hf _ hmemt).summable.tendsto_atTop_zero.norm.bddAbove_range
-    refine Summable.of_nonneg_of_le (fun j ↦ mul_nonneg (norm_nonneg _) (pow_nonneg hs.1 _))
-      (fun j ↦ ?_) ((summable_geometric_of_lt_one (div_nonneg hs.1 ht0.le)
-        ((div_lt_one ht0).2 hst)).mul_left C)
-    have h : ‖a j‖ * t ^ j ≤ C := by
-      have := hC ⟨j, rfl⟩
-      change ‖a j * (t : ℂ) ^ j‖ ≤ C at this
-      rwa [norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg ht0.le] at this
-    calc ‖a j‖ * s ^ j = (‖a j‖ * t ^ j) * (s / t) ^ j := by
-          rw [mul_assoc, ← mul_pow, mul_div_cancel₀ _ ht0.ne']
-      _ ≤ C * (s / t) ^ j := mul_le_mul_of_nonneg_right h (pow_nonneg (div_nonneg hs.1 ht0.le) _)
-  set c : ℕ → ℂ := fun j ↦ a j * (s : ℂ) ^ j with hcdef
-  have hcn (j : ℕ) : ‖c j‖ = ‖a j‖ * s ^ j := by
-    rw [hcdef, norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg hs.1]
+    (hs : s ∈ Ico (0 : ℝ) 1) : Summable fun j ↦ ‖a j‖ * s ^ j := by
+  have hr : (s.toNNReal : ℝ≥0∞) < (FormalMultilinearSeries.ofScalars ℂ a).radius :=
+    (ENNReal.coe_lt_one_iff.2 (Real.toNNReal_lt_one.2 hs.2)).trans_le
+      (hasFPowerSeriesOnBall_of_hasSum hf).r_le
+  refine ((FormalMultilinearSeries.ofScalars ℂ a).summable_norm_mul_pow hr).congr fun n ↦ ?_
+  rw [FormalMultilinearSeries.ofScalars_norm, Real.coe_toNNReal _ hs.1]
+
+/-- Parseval's identity for an absolutely convergent Fourier series with nonnegative
+frequencies. -/
+private lemma hasSum_sq_norm_tsum_fourier {c : ℕ → ℂ} (hc : Summable fun j ↦ ‖c j‖) :
+    HasSum (fun j ↦ ‖c j‖ ^ 2) (∫ θ, ‖(∑' j : ℕ, c j • AddCircle.fourier (j : ℤ) :
+      C(UnitAddCircle, ℂ)) θ‖ ^ 2 ∂AddCircle.haarAddCircle) := by
   set F : C(UnitAddCircle, ℂ) := ∑' j : ℕ, c j • AddCircle.fourier (j : ℤ)
   have hFs : Summable fun j : ℕ ↦ c j • (AddCircle.fourier (j : ℤ) : C(UnitAddCircle, ℂ)) := by
-    refine Summable.of_norm (hsum.congr fun j ↦ ?_)
-    rw [norm_smul, AddCircle.fourier_norm, mul_one, hcn]
-  have hF (θ : UnitAddCircle) : F θ = f (s * AddCircle.toCircle θ) := by
-    have h1 := (ContinuousMap.evalCLM ℂ θ).hasSum hFs.hasSum
-    have hmem : (s : ℂ) * AddCircle.toCircle θ ∈ ball (0 : ℂ) 1 := by
-      rw [mem_ball_zero_iff, norm_mul, Circle.norm_coe, mul_one, Complex.norm_real,
-        Real.norm_of_nonneg hs.1]
-      exact hs.2
-    refine h1.unique ((hf _ hmem).congr_fun fun j ↦ ?_)
-    change c j * AddCircle.fourier (j : ℤ) θ = _
-    rw [AddCircle.fourier_apply, natCast_zsmul, AddCircle.toCircle_nsmul, Circle.coe_pow, mul_pow,
-      hcdef]
-    ring
+    refine Summable.of_norm (hc.congr fun j ↦ ?_)
+    rw [norm_smul, AddCircle.fourier_norm, mul_one]
   set e : ℕ → Lp ℂ 2 (AddCircle.haarAddCircle (T := 1)) := fun j ↦ AddCircle.fourierLp 2 (j : ℤ)
   have he : Orthonormal ℂ e := AddCircle.orthonormal_fourier.comp _ Nat.cast_injective
   set x := ContinuousMap.toLp (E := ℂ) 2 (AddCircle.haarAddCircle (T := 1)) ℂ F with hxdef
@@ -1017,9 +1017,39 @@ private lemma circMean_two_eq_tsum {a : ℕ → ℂ}
       (AddCircle.haarAddCircle (T := 1)) F).mono fun θ hθ ↦ ?_)
     change RCLike.re (inner ℂ (x θ) (x θ)) = _
     rw [hxdef, hθ, ← norm_sq_eq_re_inner]
+  rwa [hnorm] at hpars
+
+/-- Parseval's identity on the circle of radius `s < 1`. -/
+private lemma circMean_two_eq_tsum {a : ℕ → ℂ}
+    (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) {s : ℝ}
+    (hs : s ∈ Ico (0 : ℝ) 1) :
+    circMean 2 f s = ∑' j, ‖a j‖ₑ ^ 2 * ENNReal.ofReal (s ^ (2 * j)) := by
+  set c : ℕ → ℂ := fun j ↦ a j * (s : ℂ) ^ j with hcdef
+  have hcn (j : ℕ) : ‖c j‖ = ‖a j‖ * s ^ j := by
+    rw [hcdef, norm_mul, norm_pow, Complex.norm_real, Real.norm_of_nonneg hs.1]
+  have hsum : Summable fun j ↦ ‖c j‖ := by
+    simpa only [hcn] using summable_norm_mul_pow_of_hasSum hf hs
+  set F : C(UnitAddCircle, ℂ) := ∑' j : ℕ, c j • AddCircle.fourier (j : ℤ) with hFdef
+  have hFs : Summable fun j : ℕ ↦ c j • (AddCircle.fourier (j : ℤ) : C(UnitAddCircle, ℂ)) := by
+    refine Summable.of_norm (hsum.congr fun j ↦ ?_)
+    rw [norm_smul, AddCircle.fourier_norm, mul_one]
+  have hF (θ : UnitAddCircle) : F θ = f (s * AddCircle.toCircle θ) := by
+    have h1 := (ContinuousMap.evalCLM ℂ θ).hasSum hFs.hasSum
+    have hmem : (s : ℂ) * AddCircle.toCircle θ ∈ ball (0 : ℂ) 1 := by
+      rw [mem_ball_zero_iff, norm_mul, Circle.norm_coe, mul_one, Complex.norm_real,
+        Real.norm_of_nonneg hs.1]
+      exact hs.2
+    refine h1.unique ((hf _ hmem).congr_fun fun j ↦ ?_)
+    change c j * AddCircle.fourier (j : ℤ) θ = _
+    rw [AddCircle.fourier_apply, natCast_zsmul, AddCircle.toCircle_nsmul, Circle.coe_pow, mul_pow,
+      hcdef]
+    ring
+  have hpars : HasSum (fun j ↦ ‖c j‖ ^ 2) (∫ θ, ‖F θ‖ ^ 2 ∂AddCircle.haarAddCircle) := by
+    rw [hFdef]
+    exact hasSum_sq_norm_tsum_fourier hsum
   have hI : Integrable (fun θ ↦ ‖F θ‖ ^ 2) (AddCircle.haarAddCircle (T := 1)) :=
     (F.continuous.norm.pow 2).integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  have hmean : circMean 2 f s = ENNReal.ofReal (‖x‖ ^ 2) := by
+  have hmean : circMean 2 f s = ENNReal.ofReal (∫ θ, ‖F θ‖ ^ 2 ∂AddCircle.haarAddCircle) := by
     have hfm : AEMeasurable (fun ζ : ℂ ↦ ‖f (s * ζ)‖ₑ ^ (2 : ℝ)) circleMeasure := by
       have hfc : ContinuousOn f (closedBall 0 s) :=
         (differentiableOn_of_hasSum hf).continuousOn.mono (closedBall_subset_ball hs.2)
@@ -1029,10 +1059,10 @@ private lemma circMean_two_eq_tsum {a : ℕ → ℂ}
           Complex.norm_real, Real.norm_of_nonneg hs.1]
       have hae : circleMeasure.restrict (sphere 0 1) = circleMeasure :=
         Measure.restrict_eq_self_of_ae_mem
-          (ae_norm_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
+          (ae_norm_eq_one_circleMeasure.mono fun z hz ↦ mem_sphere_zero_iff_norm.2 hz)
       rw [← hae]
       exact (hg.aestronglyMeasurable isClosed_sphere.measurableSet).eNorm.pow_const _
-    rw [hnorm, ofReal_integral_eq_lintegral_ofReal hI
+    rw [ofReal_integral_eq_lintegral_ofReal hI
       (Eventually.of_forall fun _ ↦ by positivity), circMean]
     unfold circleMeasure at hfm ⊢
     rw [lintegral_map' hfm measurable_toCircleC.aemeasurable]
@@ -1085,90 +1115,96 @@ theorem bergmanNorm_two_sq (hα : 1 ≤ α) {a : ℕ → ℂ}
   · exact mul_le_of_le_one_right' (ENNReal.ofReal_le_one.2 (pow_le_one₀ hr.1.le hr.2.le))
   rw [tsum_eq_iSup_sum]
   refine iSup_le fun u ↦ ?_
-  obtain ⟨hu, hu1⟩ := tendsto_dilation_radius
+  obtain ⟨v, -, hv, hv1⟩ := exists_seq_strictMono_tendsto' (zero_lt_one' ℝ)
   refine le_of_tendsto' (x := atTop) (f := fun k : ℕ ↦
     ∑ j ∈ u, ‖a j‖ₑ ^ 2 / ENNReal.ofReal (binomCoeff α j) *
-      ENNReal.ofReal ((1 - 1 / ((k : ℝ) + 2)) ^ (2 * j))) ?_ fun k ↦ ?_
+      ENNReal.ofReal (v k ^ (2 * j))) ?_ fun k ↦ ?_
   · refine tendsto_finsetSum _ fun j _ ↦ ?_
-    have h := ENNReal.tendsto_ofReal (hu1.pow (2 * j))
+    have h := ENNReal.tendsto_ofReal (hv1.pow (2 * j))
     rw [one_pow, ENNReal.ofReal_one] at h
     have h' := ENNReal.Tendsto.const_mul (a := ‖a j‖ₑ ^ 2 / ENNReal.ofReal (binomCoeff α j)) h
       (Or.inl one_ne_zero)
     rwa [mul_one] at h'
-  · exact le_iSup₂_of_le _ (hu k) (sum_le_tsum u)
+  · exact le_iSup₂_of_le _ (hv k) (sum_le_tsum u)
+
+/-- A function of norm `0` in `A^p_β(𝔻)`, `β > 1`, vanishes in the disc. -/
+private lemma apply_eq_zero_of_bergmanNorm_eq_zero (hβ : 1 < β) (hp : 0 < p) {g : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g (ball 0 1)) (h0 : bergmanNorm β p g = 0) {w : ℂ} (hw : ‖w‖ < 1) :
+    g w = 0 := by
+  have h := bergmanNorm_rpow_eq_lintegral hβ hp hg
+  rw [h0, ENNReal.zero_rpow_of_pos hp] at h
+  have hcont : ContinuousOn (Monotonicity.discDensity β p g) (ball 0 1) := by
+    refine (hg.continuousOn.norm.rpow_const fun _ _ ↦ Or.inr hp.le).mul
+      (ContinuousOn.rpow_const (by fun_prop) fun z hz ↦ Or.inl ?_)
+    exact (one_sub_sq_norm_pos (mem_ball_zero_iff.1 hz)).ne'
+  have hm : AEMeasurable (fun z ↦ ENNReal.ofReal
+      ((β - 1) * Monotonicity.discDensity β p g z)) Monotonicity.discMeasure := by
+    refine (((continuousOn_const.mul hcont).aemeasurable measurableSet_ball).mono_ac
+      (withDensity_absolutelyContinuous _ _)).ennreal_ofReal
+  have h2 := (lintegral_eq_zero_iff' hm).1 h.symm
+  rw [Monotonicity.discMeasure, Filter.EventuallyEq, ae_withDensity_iff (by fun_prop)] at h2
+  have h3 : Monotonicity.discDensity β p g =ᵐ[volume.restrict (ball 0 1)] fun _ ↦ 0 := by
+    filter_upwards [h2, ae_restrict_mem measurableSet_ball] with z hz hzb
+    have hZz : 0 < 1 - ‖z‖ ^ 2 :=
+      one_sub_sq_norm_pos (mem_ball_zero_iff.1 hzb)
+    have := Real.pi_pos
+    have h4 := hz (ENNReal.ofReal_pos.2 (by positivity)).ne'
+    rw [Pi.zero_apply, ENNReal.ofReal_eq_zero] at h4
+    refine le_antisymm (nonpos_of_mul_nonpos_right h4 (sub_pos.2 hβ)) ?_
+    exact mul_nonneg (by positivity) (Real.rpow_nonneg hZz.le _)
+  have h5 := Measure.eqOn_open_of_ae_eq h3 isOpen_ball hcont continuousOn_const
+    (mem_ball_zero_iff.2 hw)
+  rcases mul_eq_zero.1 h5 with h | h
+  · exact norm_eq_zero.1 ((Real.rpow_eq_zero (norm_nonneg _) hp.ne').1 h)
+  · exact absurd h (Real.rpow_pos_of_pos (one_sub_sq_norm_pos hw) _).ne'
+
+/-- The pointwise estimate (6) for `β > 1`: apply the comparison theorem of the folder
+`Monotonicity` to `g / ‖g‖`. -/
+private lemma enorm_apply_le_of_one_lt (hβ : 1 < β) (hp : 0 < p) {g : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g (ball 0 1)) {w : ℂ} (hw : ‖w‖ < 1) :
+    ‖g w‖ₑ ≤ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(β / p))) * bergmanNorm β p g := by
+  have hZ := one_sub_sq_norm_pos hw
+  rcases eq_or_ne (bergmanNorm β p g) ∞ with htop | htop
+  · rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos hZ _)).ne']
+    exact le_top
+  rcases eq_or_ne (bergmanNorm β p g) 0 with h0 | h0
+  · simp [apply_eq_zero_of_bergmanNorm_eq_zero hβ hp hg h0 hw]
+  set N := bergmanNorm β p g with hN
+  set c := N.toReal
+  have hc : 0 < c := ENNReal.toReal_pos h0 htop
+  have hcN : ‖(c : ℂ)‖ₑ = N := by
+    rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hc.le,
+      ENNReal.ofReal_toReal htop]
+  set g₁ : ℂ → ℂ := fun z ↦ (c : ℂ)⁻¹ * g z with hg₁
+  have hg₁d : DifferentiableOn ℂ g₁ (ball 0 1) := hg.const_mul _
+  have hg₁n : bergmanNorm β p g₁ = 1 := by
+    rw [hg₁, bergmanNorm_const_mul, ← hN, eNorm_inv (Complex.ofReal_ne_zero.2 hc.ne'), hcN,
+      ENNReal.inv_mul_cancel h0 htop]
+  have h1 := Monotonicity.discDensity_le_one hβ hp hg₁d
+    ((isDiscNormalized_iff_bergmanNorm_eq_one hβ hp hg₁d).2 hg₁n) hw
+  have h2 : ‖g₁ w‖ ≤ (1 - ‖w‖ ^ 2) ^ (-(β / p)) := by
+    rw [Monotonicity.discDensity] at h1
+    have h3 : ‖g₁ w‖ ^ p ≤ (1 - ‖w‖ ^ 2) ^ (-β) := by
+      rw [Real.rpow_neg hZ.le, ← one_div, le_div_iff₀ (Real.rpow_pos_of_pos hZ _)]
+      exact h1
+    have h4 := Real.rpow_le_rpow (by positivity) h3 (inv_nonneg.2 hp.le)
+    rwa [Real.rpow_rpow_inv (norm_nonneg _) hp.ne', ← Real.rpow_mul hZ.le, neg_mul,
+      ← div_eq_mul_inv] at h4
+  have h5 : g w = (c : ℂ) * g₁ w := by
+    rw [hg₁, mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.2 hc.ne')]
+  rw [h5, eNorm_mul, hcN, mul_comm, ← ofReal_norm]
+  exact mul_le_mul_left (ENNReal.ofReal_le_ofReal h2) _
 
 /-- The pointwise estimate (6). -/
 theorem enorm_apply_le_bergmanNorm (hα : 1 ≤ α) (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
     {w : ℂ} (hw : ‖w‖ < 1) :
     ‖f w‖ₑ ≤ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(α / p))) * bergmanNorm α p f := by
-  have hZ : 0 < 1 - ‖w‖ ^ 2 := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
-  have hfac (a : ℝ) : ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(a / p))) ≠ 0 :=
-    (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos hZ _)).ne'
-  -- the case `α > 1`
-  have main (β : ℝ) (hβ : 1 < β) (g : ℂ → ℂ) (hg : DifferentiableOn ℂ g (ball 0 1)) :
-      ‖g w‖ₑ ≤ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(β / p))) * bergmanNorm β p g := by
-    rcases eq_or_ne (bergmanNorm β p g) ∞ with htop | htop
-    · rw [htop, ENNReal.mul_top (hfac β)]
-      exact le_top
-    rcases eq_or_ne (bergmanNorm β p g) 0 with h0 | h0
-    · have h := bergmanNorm_rpow_eq_lintegral hβ hp hg
-      rw [h0, ENNReal.zero_rpow_of_pos hp] at h
-      have hcont : ContinuousOn (Monotonicity.discDensity β p g) (ball 0 1) := by
-        refine (hg.continuousOn.norm.rpow_const fun _ _ ↦ Or.inr hp.le).mul
-          (ContinuousOn.rpow_const (by fun_prop) fun z hz ↦ Or.inl ?_)
-        exact (sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero)).ne'
-      have hm : AEMeasurable (fun z ↦ ENNReal.ofReal
-          ((β - 1) * Monotonicity.discDensity β p g z)) Monotonicity.discMeasure := by
-        refine (((continuousOn_const.mul hcont).aemeasurable measurableSet_ball).mono_ac
-          (withDensity_absolutelyContinuous _ _)).ennreal_ofReal
-      have h2 := (lintegral_eq_zero_iff' hm).1 h.symm
-      rw [Monotonicity.discMeasure, Filter.EventuallyEq, ae_withDensity_iff (by fun_prop)] at h2
-      have h3 : Monotonicity.discDensity β p g =ᵐ[volume.restrict (ball 0 1)] fun _ ↦ 0 := by
-        filter_upwards [h2, ae_restrict_mem measurableSet_ball] with z hz hzb
-        have hZz : 0 < 1 - ‖z‖ ^ 2 :=
-          sub_pos.2 (pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hzb) two_ne_zero)
-        have := Real.pi_pos
-        have h4 := hz (ENNReal.ofReal_pos.2 (by positivity)).ne'
-        rw [Pi.zero_apply, ENNReal.ofReal_eq_zero] at h4
-        refine le_antisymm (nonpos_of_mul_nonpos_right h4 (sub_pos.2 hβ)) ?_
-        exact mul_nonneg (by positivity) (Real.rpow_nonneg hZz.le _)
-      have h5 := Measure.eqOn_open_of_ae_eq h3 isOpen_ball hcont continuousOn_const
-        (mem_ball_zero_iff.2 hw)
-      have h6 : g w = 0 := by
-        rcases mul_eq_zero.1 h5 with h | h
-        · exact norm_eq_zero.1 ((Real.rpow_eq_zero (norm_nonneg _) hp.ne').1 h)
-        · exact absurd h (Real.rpow_pos_of_pos hZ _).ne'
-      simp [h6]
-    set N := bergmanNorm β p g with hN
-    set c := N.toReal
-    have hc : 0 < c := ENNReal.toReal_pos h0 htop
-    have hcN : ‖(c : ℂ)‖ₑ = N := by
-      rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg hc.le,
-        ENNReal.ofReal_toReal htop]
-    set g₁ : ℂ → ℂ := fun z ↦ (c : ℂ)⁻¹ * g z with hg₁
-    have hg₁d : DifferentiableOn ℂ g₁ (ball 0 1) := hg.const_mul _
-    have hg₁n : bergmanNorm β p g₁ = 1 := by
-      rw [hg₁, bergmanNorm_const_mul, ← hN, eNorm_inv (Complex.ofReal_ne_zero.2 hc.ne'), hcN,
-        ENNReal.inv_mul_cancel h0 htop]
-    have h1 := Monotonicity.discDensity_le_one hβ hp hg₁d
-      ((isDiscNormalized_iff_bergmanNorm_eq_one hβ hp hg₁d).2 hg₁n) hw
-    have h2 : ‖g₁ w‖ ≤ (1 - ‖w‖ ^ 2) ^ (-(β / p)) := by
-      rw [Monotonicity.discDensity] at h1
-      have h3 : ‖g₁ w‖ ^ p ≤ (1 - ‖w‖ ^ 2) ^ (-β) := by
-        rw [Real.rpow_neg hZ.le, ← one_div, le_div_iff₀ (Real.rpow_pos_of_pos hZ _)]
-        exact h1
-      have h4 := Real.rpow_le_rpow (by positivity) h3 (inv_nonneg.2 hp.le)
-      rwa [Real.rpow_rpow_inv (norm_nonneg _) hp.ne', ← Real.rpow_mul hZ.le, neg_mul,
-        ← div_eq_mul_inv] at h4
-    have h5 : g w = (c : ℂ) * g₁ w := by
-      rw [hg₁, mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.2 hc.ne')]
-    rw [h5, eNorm_mul, hcN, mul_comm, ← ofReal_norm]
-    exact mul_le_mul_left (ENNReal.ofReal_le_ofReal h2) _
+  have hZ := one_sub_sq_norm_pos hw
   rcases hα.eq_or_lt with rfl | hα1
   swap
-  · exact main α hα1 f hf
+  · exact enorm_apply_le_of_one_lt hα1 hp hf hw
   rcases eq_or_ne (bergmanNorm 1 p f) ∞ with htop | htop
-  · rw [htop, ENNReal.mul_top (hfac 1)]
+  · rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos hZ _)).ne']
     exact le_top
   -- `α = 1`: the case `β > 1` for the dilations, then `β → 1` and `r → 1`
   have hdil (r : ℝ) (hr : r ∈ Ioo (0 : ℝ) 1) :
@@ -1184,7 +1220,7 @@ theorem enorm_apply_le_bergmanNorm (hα : 1 ≤ α) (hp : 0 < p) (hf : Different
       simp only [hg, Complex.ofReal_mul, mul_assoc]
     have hb (β : ℝ) (hβ : 1 < β) :
         ‖g w‖ₑ ≤ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(β / p))) * bergmanNorm 1 p f :=
-      (main β hβ g hgd).trans
+      (enorm_apply_le_of_one_lt hβ hp hgd hw).trans
         (mul_le_mul_right ((bergmanNorm_antitone hp le_rfl hβ.le hgd).trans hgN) _)
     have hlim : Tendsto (fun β ↦ ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(β / p))) *
         bergmanNorm 1 p f) (𝓝[>] 1)
@@ -1193,7 +1229,7 @@ theorem enorm_apply_le_bergmanNorm (hα : 1 ≤ α) (hp : 0 < p) (hf : Different
       refine Tendsto.mono_left ?_ nhdsWithin_le_nhds
       exact (continuousAt_const.rpow (by fun_prop) (Or.inl hZ.ne')).tendsto
     exact ge_of_tendsto hlim (eventually_mem_nhdsWithin.mono hb)
-  obtain ⟨hu, hu1⟩ := tendsto_dilation_radius
+  obtain ⟨u, -, hu, hu1⟩ := exists_seq_strictMono_tendsto' (zero_lt_one' ℝ)
   refine le_of_tendsto' (x := atTop) ?_ fun k ↦ hdil _ (hu k)
   refine ((hf.continuousOn.continuousAt (isOpen_ball.mem_nhds
     (mem_ball_zero_iff.2 hw))).tendsto.comp ?_).eNorm
@@ -1222,7 +1258,7 @@ theorem bergmanNorm_dilate_le (hα : 1 ≤ α) (hp : 0 < p) (hf : Differentiable
 theorem exists_enorm_apply_eq_bergmanNorm (hα : 1 ≤ α) (hp : 0 < p) {w : ℂ} (hw : ‖w‖ < 1) :
     ∃ f : ℂ → ℂ, MemBergman α p f ∧ f w ≠ 0 ∧
       ‖f w‖ₑ = ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (-(α / p))) * bergmanNorm α p f := by
-  have hZ : 0 < 1 - ‖w‖ ^ 2 := sub_pos.2 (pow_lt_one₀ (norm_nonneg _) hw two_ne_zero)
+  have hZ : 0 < 1 - ‖w‖ ^ 2 := one_sub_sq_norm_pos hw
   set g := Monotonicity.discState α p w with hg
   have hgd : DifferentiableOn ℂ g (ball 0 1) := Monotonicity.differentiableOn_discState α p hw
   have hval : g w = (((1 - ‖w‖ ^ 2) ^ (-(α / p)) : ℝ) : ℂ) := by
@@ -1276,7 +1312,7 @@ theorem exists_enorm_apply_eq_bergmanNorm (hα : 1 ≤ α) (hp : 0 < p) {w : ℂ
         TauCeti.circleAverage_inv_norm_sub_sq_of_mem_ball (by simpa using hw), one_pow, sub_zero,
         smul_eq_mul, mul_inv_cancel₀ hZ.ne', ENNReal.ofReal_one]
     rw [bergmanNorm_eq_of_continuousOn le_rfl hp hgd hgc,
-      eLpNorm_ofReal_eq hp (aestronglyMeasurable_bergmanMeasure hgc),
+      eLpNorm_ofReal_eq_lintegral hp (aestronglyMeasurable_bergmanMeasure hgc),
       lintegral_bergmanMeasure 1 (F := fun z ↦ ‖g z‖ₑ ^ p)
         ((aestronglyMeasurable_bergmanMeasure hgc).eNorm.pow_const p)]
     have h1 (x : ℝ) : ∫⁻ ζ, ‖g (rad 1 x * ζ)‖ₑ ^ p ∂circleMeasure = 1 := by
