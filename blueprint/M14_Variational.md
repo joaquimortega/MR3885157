@@ -67,3 +67,11 @@ Referee report: `reviews/rv4_variational.md` (table of library declarations).
 * SIMPLIFICATION (Step 3): the Cauchy-Schwarz inequality is applied on the disc, `(∫_S|∇_Hu|dμ)² ≤ ∫_S|∇_Hu|²dμ · μ(S)`, after the coarea formula on `ℍ`. It gives the band inequality with `∫_S` in place of `D(σ₂)-D(σ₁)`, from which both consequences (i) and (ii) follow. This is needed for (i): `D(σ₂)-D(σ₁)` includes the level `|u| = v(σ₁)`.
 * The coarea formula is applied on `{u ≠ 0, |∇_H u| > 0}` with `|ũ|`; regular values of `u` and of `-u` come from Sard on `ℂ`.
 * Cut-off of Step 1: `χ_n(w) = Real.smoothTransition ((n+1)(1-|w|²) - 1)`.
+## Implementation notes (Part A: `Variational/{Radial,Bliss,Compare}.lean`)
+`radial_sobolev` is proved (standard axioms only). No step of the written proof of Part A was found wrong.
+* SIMPLIFICATION (Steps 4-6). There is no separate (B) or (Bl). `Radial.lean` uses the single change of variables `σ = y(1/(1+r²))^{-1/α} - 1` and the single function `f(r) = v(σ) x^α τ^{-α/2}` (`x = 1/(1+r²)`, `τ = y^{1/α}`), and compares (R) with (Bl') directly. The integration by parts of Step 4 and the ground state identity of Step 6 become one total derivative `P = v² Q`, `Q = (α/2)σ - (αc/(4(α+1))) x^α (1-x)^{α+1}/y`, and
+  `σ(1+σ)v_σ²σ' + λv²σ' + P' - K f'² r^{2α+1} = φ_r² (σ(1+σ)^{1-α}/σ' - K x^{2α} r^{2α+1}) ≥ 0`, `φ = v (1+σ)^{α/2}`, `K = c/(8(α+1))`,
+  the last inequality being the claim of Step 5. `P → 0` at `0` and `P = 0` beyond the support, so there are no other boundary terms. `c` is `betaConst α`, and `2 c Z = 1`.
+* Step 5 as in the remark "without trigonometric functions" (`betaDensity_sq_le`), with `W ≤ 2α(2α+1)`. Near `0` the bound is `y ≥ c(1-x)^α x^{α+1}/(α+1)`, near `1` Bernoulli's inequality `1 - y ≤ α(1 - τ)`.
+* Step 6 (`bliss_sobolev`): stated with the factor `(∫₀^R f^s r^{N-1})^{(N-2)/N}` for all `N > 2`, normalised inside the proof. No minimum `T_L` is differentiated: integrate by parts on `[ε, T^{-1}(L)]` with `T` and on `[T^{-1}(L), R]` with the constant `L` (`parts_bound`), then `ε → 0` and `L → ∞` by monotone convergence of lower integrals.
+* The case `v = 0` on `(0, ∞)` is separate. Otherwise the support is `(0, M₀]` with `M₀ = sSup {σ > 0 | v σ ≠ 0}`; the sign of `M` plays no role.
