@@ -11,14 +11,12 @@ different files: they only set how Lean names the auxiliary proofs and computes 
 definitions (a hint for the unfolding, which is not part of their meaning), and add nothing.
 -/
 
-namespace Carl
-end Carl
+namespace Carleson
+end Carleson
 namespace ComplexConjugate
 end ComplexConjugate
 namespace ContDiff
 end ContDiff
-namespace Diag
-end Diag
 namespace ENNReal
 end ENNReal
 namespace Filter
@@ -31,6 +29,8 @@ namespace Metric
 end Metric
 namespace NNReal
 end NNReal
+namespace ProbabilityTheory
+end ProbabilityTheory
 namespace RealInnerProductSpace
 end RealInnerProductSpace
 namespace Set
@@ -493,7 +493,8 @@ theorem corollary2 (hf : DifferentiableOn ℂ f (ball 0 1)) :
     Antitone fun k : ℕ ↦ bergmanNorm (k + 1) (k + 1) f := by
   sorry
 
-/-- **Corollary 3**. -/
+/-- **Corollary 3**: for `f = ∑ aⱼ wʲ` and `n ∈ ℕ`, the norm of `A²_{n+2}(𝔻)` is given by the
+coefficients, and it is at most the norm of `A^{2/(1+n/2)}_2(𝔻)`. -/
 theorem corollary3 (n : ℕ) {a : ℕ → ℂ}
     (hf : ∀ w ∈ ball (0 : ℂ) 1, HasSum (fun j ↦ a j * w ^ j) (f w)) :
     bergmanNorm (n + 2) 2 f = (∑' j, ‖a j‖ₑ ^ 2 / ENNReal.ofReal (binomCoeff (n + 2) j)) ^
@@ -556,6 +557,35 @@ end
 end
 
 run_cmd do
+  let source := `ContractiveBergman.Polydisc.Basic
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+variable {ι : Type*} {α β p q : ℝ}
+
+/-- The inclusions of Section 2 on the polydisc. -/
+theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
+    (h : q / β ≤ p / α) (P : MvPolynomial ι ℂ) :
+    polyNorm β q (polyFun P) ≤ polyNorm α p (polyFun P) := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
   let source := `ContractiveBergman.Polydisc
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
@@ -571,12 +601,6 @@ open scoped ENNReal NNReal ComplexConjugate Topology
 namespace ContractiveBergman
 
 variable {ι : Type*} {α β p q : ℝ} {F G : (ι → ℂ) → ℂ} {a b : (ι →₀ ℕ) → ℂ}
-
-/-- The inclusions of Section 2 on the polydisc. -/
-theorem polyNorm_le_polyNorm (hp : 0 < p) (hpq : p ≤ q) (hα : 1 ≤ α) (hβ : 1 ≤ β)
-    (h : q / β ≤ p / α) (P : MvPolynomial ι ℂ) :
-    polyNorm β q (polyFun P) ≤ polyNorm α p (polyFun P) := by
-  sorry
 
 /-- `H^p` is the limit of `A^p_α` when `α → 1⁺`, on the polynomials. -/
 theorem tendsto_polyNorm_one (hp : 0 < p) (P : MvPolynomial ι ℂ) :
@@ -699,11 +723,7 @@ namespace ContractiveBergman
 
 variable {ι : Type*}
 
-namespace Diag
-
-end Diag
-
-open Diag
+open WeakProduct
 
 /-- **Lemma 18** (`ι` with one element) and its tensorization: `D` is a contraction from `H²` to
 `A²`. -/
@@ -836,96 +856,6 @@ end
 end
 
 run_cmd do
-  let source := `ContractiveBergman.Dirichlet
-  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
-  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
-
-section
-
-@[expose] public section
-
-open MeasureTheory Metric Set Filter
-
-open scoped ENNReal NNReal ComplexConjugate Topology
-
-namespace ContractiveBergman
-
-variable {p q : ℝ} {a : ℕ → ℂ} {F : (Nat.Primes → ℂ) → ℂ}
-
-/-- The pointwise estimate (21) in the half-plane `ℂ_{1/2}`. -/
-theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (hs : 1 / 2 < s.re) :
-    Summable (fun n : ℕ ↦ a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)) ∧
-      ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ≤
-        ENNReal.ofReal ((∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) *
-          polyNorm 2 p F := by
-  sorry
-
-/-- The constant in the pointwise estimate (21) is the best possible at every point. -/
-theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.re) {c : ℝ}
-    (hc : c < (∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) :
-    ∃ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F ∧ polyNorm 2 p F ≤ 1 ∧
-      ENNReal.ofReal c < ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ := by
-  sorry
-
-/-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
-`𝒯`. -/
-theorem map_cayley_discMeasure (α : ℝ) :
-    (discMeasure α).map cayley = halfPlaneMeasure α := by
-  sorry
-
-/-- **Theorem 10**, inequality (22). -/
-theorem theorem10_coeff (h : IsBohrLift 1 a F) :
-    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1))) ^ (1 / 2 : ℝ) ≤
-      polyNorm 2 1 F := by
-  sorry
-
-/-- The embedding of Olsen used in Theorem 10, with an elementary proof. -/
-theorem lintegral_halfPlane_le :
-    ∃ C : ℝ≥0, ∀ a : ℕ → ℂ, ∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
-        ∂halfPlaneMeasure 4 ≤
-      C * ∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1)) := by
-  sorry
-
-/-- **Theorem 10**, the inequality in the half-plane. -/
-theorem theorem10_halfPlane :
-    ∃ C : ℝ≥0, ∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift 1 a F →
-      (∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
-        ∂halfPlaneMeasure 4) ^ (1 / 2 : ℝ) ≤ C * polyNorm 2 1 F := by
-  sorry
-
-/-- **Theorem 11**, first part: `T_ε` is bounded from `𝒜^p` to `𝒜^q` for every `ε > 0`. -/
-theorem theorem11_bounded (hp : 0 < p) (hpq : p ≤ q) {ε : ℝ} (hε : 0 < ε) :
-    ∃ C : ℝ≥0, ∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F →
-      ∃ G, IsBohrLift q (fun n ↦ a n * (n : ℂ) ^ (-ε : ℂ)) G ∧
-        polyNorm 2 q G ≤ C * polyNorm 2 p F := by
-  sorry
-
-/-- **Theorem 11**, second part: `T_ε` is contractive if and only if `2^{-ε} ≤ √(p/q)`. -/
-theorem theorem11_contractive_iff (hp : 0 < p) (hpq : p ≤ q) {ε : ℝ} (hε : 0 < ε) :
-    (∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F →
-      ∃ G, IsBohrLift q (fun n ↦ a n * (n : ℂ) ^ (-ε : ℂ)) G ∧ polyNorm 2 q G ≤ polyNorm 2 p F) ↔
-      (2 : ℝ) ^ (-ε) ≤ √(p / q) := by
-  sorry
-
-/-- **Theorem 12**, second part, for every `0 < p ≤ 2` (in the paper `p = 2/(1 + n/2)`). -/
-theorem theorem12 (hp : 0 < p) (hp2 : p ≤ 2) (h : IsBohrLift p a F) :
-    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun (4 / p) (n + 1))) ^ (1 / 2 : ℝ) ≤
-      polyNorm 2 p F := by
-  sorry
-
-/-- **Theorem 12**, first part. -/
-theorem theorem12_moebius (hp : 0 < p) (hp2 : p ≤ 2) (h : IsBohrLift p a F) :
-    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 * ‖ArithmeticFunction.moebius (n + 1)‖ₑ /
-      ENNReal.ofReal (divisorFun (4 / p) (n + 1))) ^ (1 / 2 : ℝ) ≤ polyNorm 2 p F := by
-  sorry
-
-end ContractiveBergman
-
-end
-
-end
-
-run_cmd do
   let source := `ContractiveBergman.Carleson
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
@@ -942,13 +872,7 @@ namespace ContractiveBergman
 
 variable {ι : Type*}
 
-namespace Carl
-
-open Diag
-
-end Carl
-
-open Carl Diag
+open WeakProduct Carleson
 
 /-- The Poisson extension is given by the Poisson kernel. -/
 theorem trigFun_eq_integral (c : (ι →₀ ℤ) →₀ ℂ) (s : Finset ι) (hs : ∀ κ ∈ c.support, κ.support ⊆ s)
@@ -956,14 +880,6 @@ theorem trigFun_eq_integral (c : (ι →₀ ℤ) →₀ ℂ) (s : Finset ι) (hs
     trigFun c w = ∫ z, trigFun c z *
       ((∏ i ∈ s, (1 - ‖w i‖ ^ 2) / ‖1 - conj (z i) * w i‖ ^ 2 : ℝ) : ℂ) ∂polyMeasure ι 1 := by
   sorry
-
-namespace Carl
-
-open Diag
-
-end Carl
-
-open Carl Diag
 
 /-- The measure of Theorem 22 is carried by the open polydisc. -/
 theorem ae_norm_lt_one_diagonalMeasure : ∀ᵐ z ∂diagonalMeasure, ∀ j, ‖z j‖ < 1 := by
@@ -1019,6 +935,221 @@ end
 end
 
 run_cmd do
+  let source := `ContractiveBergman.Dirichlet.Cayley
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+/-- The formula for the norm of `A^p_{α,i}(ℂ_{1/2})`: the image of `m_α` under the conformal map
+`𝒯`. -/
+theorem map_cayley_discMeasure (α : ℝ) :
+    (discMeasure α).map cayley = halfPlaneMeasure α := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.Dirichlet.Olsen
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter ProbabilityTheory
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+/-- The embedding of Olsen used in Theorem 10, with an elementary proof. -/
+theorem lintegral_halfPlane_le :
+    ∃ C : ℝ≥0, ∀ a : ℕ → ℂ, ∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
+        ∂halfPlaneMeasure 4 ≤
+      C * ∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1)) := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.Dirichlet.Sharp
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter ProbabilityTheory
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+variable {p : ℝ}
+
+/-- The constant in the pointwise estimate (21) is the best possible at every point. -/
+theorem exists_isBohrLift_lt_enorm_tsum (hp : 0 < p) {s : ℂ} (hs : 1 / 2 < s.re) {c : ℝ}
+    (hc : c < (∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) :
+    ∃ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F ∧ polyNorm 2 p F ≤ 1 ∧
+      ENNReal.ofReal c < ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.Dirichlet
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+variable {p q : ℝ} {a : ℕ → ℂ} {F : (Nat.Primes → ℂ) → ℂ}
+
+/-- The pointwise estimate (21) in the half-plane `ℂ_{1/2}`. -/
+theorem IsBohrLift.enorm_tsum_le (hp : 0 < p) (h : IsBohrLift p a F) {s : ℂ} (hs : 1 / 2 < s.re) :
+    Summable (fun n : ℕ ↦ a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)) ∧
+      ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ≤
+        ENNReal.ofReal ((∑' n : ℕ, ((n + 1 : ℕ) : ℝ) ^ (-(2 * s.re))) ^ (2 / p)) *
+          polyNorm 2 p F := by
+  sorry
+
+/-- **Theorem 10**, inequality (22). -/
+theorem theorem10_coeff (h : IsBohrLift 1 a F) :
+    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun 4 (n + 1))) ^ (1 / 2 : ℝ) ≤
+      polyNorm 2 1 F := by
+  sorry
+
+/-- **Theorem 10**, the inequality in the half-plane. -/
+theorem theorem10_halfPlane :
+    ∃ C : ℝ≥0, ∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift 1 a F →
+      (∫⁻ s, ‖∑' n : ℕ, a (n + 1) * ((n + 1 : ℕ) : ℂ) ^ (-s)‖ₑ ^ 2
+        ∂halfPlaneMeasure 4) ^ (1 / 2 : ℝ) ≤ C * polyNorm 2 1 F := by
+  sorry
+
+/-- **Theorem 11**, first part: `T_ε` is bounded from `𝒜^p` to `𝒜^q` for every `ε > 0`. -/
+theorem theorem11_bounded (hp : 0 < p) (hpq : p ≤ q) {ε : ℝ} (hε : 0 < ε) :
+    ∃ C : ℝ≥0, ∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F →
+      ∃ G, IsBohrLift q (fun n ↦ a n * (n : ℂ) ^ (-ε : ℂ)) G ∧
+        polyNorm 2 q G ≤ C * polyNorm 2 p F := by
+  sorry
+
+/-- **Theorem 11**, second part: `T_ε` is contractive if and only if `2^{-ε} ≤ √(p/q)`. -/
+theorem theorem11_contractive_iff (hp : 0 < p) (hpq : p ≤ q) {ε : ℝ} (hε : 0 < ε) :
+    (∀ (a : ℕ → ℂ) (F : (Nat.Primes → ℂ) → ℂ), IsBohrLift p a F →
+      ∃ G, IsBohrLift q (fun n ↦ a n * (n : ℂ) ^ (-ε : ℂ)) G ∧ polyNorm 2 q G ≤ polyNorm 2 p F) ↔
+      (2 : ℝ) ^ (-ε) ≤ √(p / q) := by
+  sorry
+
+/-- **Theorem 12**, second part, for every `0 < p ≤ 2` (in the paper `p = 2/(1 + n/2)`). -/
+theorem theorem12 (hp : 0 < p) (hp2 : p ≤ 2) (h : IsBohrLift p a F) :
+    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 / ENNReal.ofReal (divisorFun (4 / p) (n + 1))) ^ (1 / 2 : ℝ) ≤
+      polyNorm 2 p F := by
+  sorry
+
+/-- **Theorem 12**, first part. -/
+theorem theorem12_moebius (hp : 0 < p) (hp2 : p ≤ 2) (h : IsBohrLift p a F) :
+    (∑' n : ℕ, ‖a (n + 1)‖ₑ ^ 2 * ‖ArithmeticFunction.moebius (n + 1)‖ₑ /
+      ENNReal.ofReal (divisorFun (4 / p) (n + 1))) ^ (1 / 2 : ℝ) ≤ polyNorm 2 p F := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.HilbertForm.NonCompact
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+/-- **Theorem 13**: the form is not compact on `𝒜²₀ × 𝒜²₀`: it is not a limit of forms of finite
+rank. -/
+theorem hilbertSymbol_not_compact :
+    ∃ c > (0 : ℝ), ∀ K : MvPolynomial Nat.Primes ℂ →ₗ[ℂ] MvPolynomial Nat.Primes ℂ →ₗ[ℂ] ℂ,
+      LinearMap.rank K < Cardinal.aleph0 →
+      ∃ f g : MvPolynomial Nat.Primes ℂ, f.coeff 0 = 0 ∧ g.coeff 0 = 0 ∧
+        polyNorm 2 2 (polyFun f) ≤ 1 ∧ polyNorm 2 2 (polyFun g) ≤ 1 ∧
+        c ≤ ‖symbolPairing 2 hilbertSymbol (f * g) - K f g‖ := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
+  let source := `ContractiveBergman.HilbertForm.Bounded
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ENNReal NNReal ComplexConjugate Topology
+
+namespace ContractiveBergman
+
+/-- **Theorem 13**: the form is bounded, also on `𝒜² × 𝒜²`. -/
+theorem hankelNorm_hilbertSymbol_lt_top : hankelNorm 2 hilbertSymbol < ∞ := by
+  sorry
+
+/-- **Theorem 16**: `φ` defines a bounded functional on `A^p(𝔻^∞)` for every `p > 1`. -/
+theorem theorem16 {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ := by
+  sorry
+
+end ContractiveBergman
+
+end
+
+end
+
+run_cmd do
   let source := `ContractiveBergman.HilbertForm
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
@@ -1058,24 +1189,6 @@ theorem integral_zeta_sq {s : ℂ} (hs : 1 / 2 < s.re) :
         ((n + 2 : ℕ) : ℂ) ^ (-s) := by
   sorry
 
-/-- **Theorem 13**: the form is bounded, also on `𝒜² × 𝒜²`. -/
-theorem hankelNorm_hilbertSymbol_lt_top : hankelNorm 2 hilbertSymbol < ∞ := by
-  sorry
-
-/-- **Theorem 13**: the form is not compact on `𝒜²₀ × 𝒜²₀`: it is not a limit of forms of finite
-rank. -/
-theorem hilbertSymbol_not_compact :
-    ∃ c > (0 : ℝ), ∀ K : MvPolynomial Nat.Primes ℂ →ₗ[ℂ] MvPolynomial Nat.Primes ℂ →ₗ[ℂ] ℂ,
-      LinearMap.rank K < Cardinal.aleph0 →
-      ∃ f g : MvPolynomial Nat.Primes ℂ, f.coeff 0 = 0 ∧ g.coeff 0 = 0 ∧
-        polyNorm 2 2 (polyFun f) ≤ 1 ∧ polyNorm 2 2 (polyFun g) ≤ 1 ∧
-        c ≤ ‖symbolPairing 2 hilbertSymbol (f * g) - K f g‖ := by
-  sorry
-
-/-- **Theorem 16**: `φ` defines a bounded functional on `A^p(𝔻^∞)` for every `p > 1`. -/
-theorem theorem16 {p : ℝ} (hp : 1 < p) : functionalNorm p hilbertSymbol < ∞ := by
-  sorry
-
 end ContractiveBergman
 
 end
@@ -1096,6 +1209,8 @@ open MeasureTheory Metric Set Filter
 open scoped ENNReal NNReal ComplexConjugate Topology
 
 namespace ContractiveBergman
+
+open WeakProduct
 
 variable {ι : Type*}
 

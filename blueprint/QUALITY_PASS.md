@@ -19,7 +19,7 @@ Left: `integral_circleMeasure_rotate` (`Polydisc/Basic`) and the private `measur
 Removed: `1 < α` in `map_cayley_discMeasure`; a `SecondCountableTopology` instance in `Sphere`; the imports of `Dirichlet` in `Carleson` and `HilbertForm`, of `DivisorFun` in `HilbertSchmidt`, of `OneVar` in `WeakProduct`. The files import all of `Mathlib`; left.
 
 ## Q4. Long proofs
-The long proofs (up to about 270 lines) are split into named private lemmas, along the steps of the argument. Three have between 80 and 90 lines: `exp_hypercontractive` (`Sphere/Subharmonic`), `eLpNorm_dilate_le_fin` (`Tensor`) and `parts_bound` (`Variational/Bliss`); not split further.
+The long proofs (up to 207 lines) are split into named private lemmas, along the steps of the argument. Three have between 80 and 90 lines: `exp_hypercontractive` (`Sphere/Subharmonic`), `eLpNorm_dilate_le_fin` (`Tensor`) and `parts_bound` (`Variational/Bliss`); not split further.
 
 ## Q5. Names and docstrings
 Short names of the first version are replaced by descriptive ones, for example `Fe`, `ue`, `Ge` → `regNormSq`, `regDensity`, `regGradient` in `Carlen` and `Phi` → `phiSeries` in `Sphere`. The namespaces `Diag` and `Carl` are gone. Every public declaration has a docstring, and the module docstrings say what is proved and how.
