@@ -30,7 +30,8 @@ theorem eLpNorm_dilate_le {p q : ℝ} (hp : 0 < p) (hpq : p ≤ q) (μ ν : ι �
     (hμ : ∀ i, ∀ᵐ z ∂μ i, ‖z‖ ≤ 1) (hν : ∀ i, ∀ᵐ z ∂ν i, ‖z‖ ≤ 1) (r : ι → ℝ) (K : ι → ℝ≥0∞)
     (s : Finset ι) (hK : ∀ i ∉ s, K i = 1)
     (h : ∀ (i : ι) (P : Polynomial ℂ),
-      eLpNorm (fun z ↦ P.eval ((r i : ℂ) * z)) (ENNReal.ofReal q) (μ i) ≤ K i * eLpNorm P.eval (ENNReal.ofReal p) (ν i))
+      eLpNorm (fun z ↦ P.eval ((r i : ℂ) * z)) (ENNReal.ofReal q) (μ i) ≤
+        K i * eLpNorm P.eval (ENNReal.ofReal p) (ν i))
     (P : MvPolynomial ι ℂ) :
     eLpNorm (dilate r (polyFun P)) (ENNReal.ofReal q) (Measure.infinitePi μ) ≤
       (∏ i ∈ s, K i) * eLpNorm (polyFun P) (ENNReal.ofReal p) (Measure.infinitePi ν) := by
