@@ -59,3 +59,11 @@ The constant: `I₁ = ∫V^{s(1-1/N)}r^{N-1}`, `I₂ = ∫V^sr^{N+1}`; by parts 
 Part A (one variable, only Mathlib): `Variational/Bliss.lean` (Step 6), `Variational/Compare.lean` (Step 5), `Variational/Radial.lean` (Step 4 and `radial_sobolev`).
 Part B: `Variational/Rearrangement.lean` (Steps 2, 3), `Variational.lean` (definitions, Step 1, `sobolev_inequality`, `lemma5`); it uses `radial_sobolev` as a black box.
 Referee report: `reviews/rv4_variational.md` (table of library declarations).
+
+## Implementation notes (Part B)
+* The sharp inequality (S) is proved for `C_c^∞` functions (private `sobolev_smooth`) and passed to `IsSobolevPair` in the public `sobolev_inequality`.
+* Step 1: measurability of `u` and `G` follows from the definition, as `eLpNorm` is `∞` for functions that are not a.e. strongly measurable. Only `U_n → u` a.e. along a subsequence and the convergence of the two squared norms are used.
+* Step 3: the rearrangement is defined directly, `inf {t ≥ 0 | μ{t < f} ≤ σ}`, with its few lemmas; nothing is copied from Tau Ceti's `DecreasingRearrangement`.
+* SIMPLIFICATION (Step 3): the Cauchy-Schwarz inequality is applied on the disc, `(∫_S|∇_Hu|dμ)² ≤ ∫_S|∇_Hu|²dμ · μ(S)`, after the coarea formula on `ℍ`. It gives the band inequality with `∫_S` in place of `D(σ₂)-D(σ₁)`, from which both consequences (i) and (ii) follow. This is needed for (i): `D(σ₂)-D(σ₁)` includes the level `|u| = v(σ₁)`.
+* The coarea formula is applied on `{u ≠ 0, |∇_H u| > 0}` with `|ũ|`; regular values of `u` and of `-u` come from Sard on `ℂ`.
+* Cut-off of Step 1: `χ_n(w) = Real.smoothTransition ((n+1)(1-|w|²) - 1)`.
